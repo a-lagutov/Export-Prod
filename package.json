@@ -16,10 +16,10 @@
   "dependencies": {
     "jszip": "^3.10.2",
     "modern-gif": "^2.1.0",
-    "preact": "^10.29.8"
+    "preact": "11.2.0"
   },
   "devDependencies": {
-    "@create-figma-plugin/ui": "^4.0.3",
+    "@create-figma-plugin/ui": "https://github.com/osmawx/create-figma-plugin/releases/download/ui-v4.0.3-preact11.0/create-figma-plugin-ui-4.0.3-preact11.tgz",
     "@create-figma-plugin/utilities": "^4.0.3",
     "@figma/plugin-typings": "^1.143.0",
     "@minify-html/node": "^0.18.1",
