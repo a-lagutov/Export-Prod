@@ -98,11 +98,6 @@ async function build() {
     minifySyntax: true,
     jsx: 'automatic',
     jsxImportSource: 'preact',
-    alias: {
-      react: 'preact/compat',
-      'react-dom': 'preact/compat',
-      'react/jsx-runtime': 'preact/jsx-runtime',
-    },
     define: {
       ...envDefine,
     },

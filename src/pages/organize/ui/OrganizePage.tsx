@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect } from 'preact/hooks'
 import { emit, on } from '@create-figma-plugin/utilities'
 import { Button, IconWarning16, VerticalSpace, SegmentedControl } from '@create-figma-plugin/ui'
 import { track } from '../../../shared/analytics/index'

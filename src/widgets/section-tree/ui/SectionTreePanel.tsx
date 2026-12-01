@@ -1,4 +1,5 @@
-import { Fragment, useState, useMemo } from 'react'
+import { Fragment } from 'preact'
+import { useState, useMemo } from 'preact/hooks'
 import { SegmentedControl, Text, VerticalSpace, IconWarning16 } from '@create-figma-plugin/ui'
 import { SearchInput } from '../../../shared/ui/SearchInput'
 import { LABEL_ADD_TO_SECTION, MSG_SELECT_FRAMES } from '../../../shared/config/strings'

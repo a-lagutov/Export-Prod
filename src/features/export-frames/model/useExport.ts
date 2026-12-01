@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'preact/hooks'
 import { emit, on } from '@create-figma-plugin/utilities'
 import JSZip from 'jszip'
 import { convertFrame } from '../../../shared/lib/compression'

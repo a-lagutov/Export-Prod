@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef } from 'preact/hooks'
 import { Text } from '@create-figma-plugin/ui'
 import { NumInput } from '../../../../shared/ui/NumInput'
 import { LABEL_GIF_DELAY, SUFFIX_SEC } from '../../../../shared/config/strings'

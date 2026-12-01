@@ -119,11 +119,6 @@ async function watch() {
     write: false,
     jsx: 'automatic',
     jsxImportSource: 'preact',
-    alias: {
-      react: 'preact/compat',
-      'react-dom': 'preact/compat',
-      'react/jsx-runtime': 'preact/jsx-runtime',
-    },
     define: {
       ...envDefine,
     },
