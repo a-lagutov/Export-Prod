@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""Validate the proposed commit message against CONTRIBUTING.md."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rules  # noqa: E402
+
+message = Path(sys.argv[1]).read_text(encoding="utf-8")
+sys.exit(rules.report(rules.check_commit_message(message), rules.commit_message_warnings(message)))

@@ -3,7 +3,7 @@
  * is a monotonic function of quality and of image "complexity" (distinct channel values).
  * Real codecs are not exercised here — that is level 2 (real browser).
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import {
   distinctChannelValues,
   gradientPixels,
@@ -48,7 +48,7 @@ function largestFitting(calls: EncodeCall[], target: number): number {
   return Math.max(...calls.filter((call) => call.size <= target).map((call) => call.size))
 }
 
-let consoleLog: ReturnType<typeof vi.spyOn>
+let consoleLog: MockInstance<typeof console.log>
 
 beforeEach(() => {
   // compression.ts reports the chosen method via logger.log → console.log; capture it quietly.

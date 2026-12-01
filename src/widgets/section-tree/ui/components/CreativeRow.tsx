@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState } from 'preact/hooks'
 import { BTN_ADD_FRAMES_TITLE, MSG_SELECT_FRAMES } from '../../../../shared/config/strings'
 
 /**

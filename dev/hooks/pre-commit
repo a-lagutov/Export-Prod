@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Validate the active branch and the author and committer email domains."""
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rules  # noqa: E402
+
+
+def git_output(*args):
+    """Return trimmed Git output, or an empty string if the command fails."""
+    result = subprocess.run(["git", *args], text=True, capture_output=True)
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+errors = []
+branch = git_output("symbolic-ref", "--short", "-q", "HEAD")
+# A rebase can detach HEAD and leave no branch name to check.
+if branch:
+    errors += rules.check_branch_name(branch)
+# git var resolves the effective identity, including environment and command-line overrides.
+errors += rules.check_identity("author", git_output("var", "GIT_AUTHOR_IDENT"))
+errors += rules.check_identity("committer", git_output("var", "GIT_COMMITTER_IDENT"))
+sys.exit(rules.report(errors))

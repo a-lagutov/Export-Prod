@@ -1,0 +1,29 @@
+# Architecture
+
+Export Prod is a Figma plugin for placing frames into sections and
+batch-exporting JPG, PNG, WebP and GIF with file size limits. It packages
+exports as a ZIP archive.
+
+## Execution and dependency boundaries
+
+| Entry point | Responsibilities |
+| --- | --- |
+| [Figma sandbox](../src/app/figma.ts) | Read and update the Figma page, track selection and export frame bytes through the Figma API. |
+| [Plugin UI](../src/app/index.tsx) | Render the Preact UI, manage export options, encode images and assemble the ZIP inside the plugin iframe. |
+
+The threads exchange typed messages through `emit` and `on` from
+`@create-figma-plugin/utilities`. Both use
+[shared config](../src/shared/config/index.ts). Source dependencies run
+from `app` through `pages`, `widgets`, `features`, `entities` and `shared`.
+Higher layers can import lower layers. Features own export and placement
+flows. Frame scanning and tree data belong to the frame entity.
+
+## Build and release
+
+[Build scripts](../scripts) bundle the two entry points into `dist/code.js`
+and `dist/ui.html`, with network settings in `dist/manifest.json`. The
+[release workflow](../.github/workflows/release.yml) packages `dist/` on a
+version-tag push. See the [implementation notes](../CLAUDE.md) for environment
+precedence, optional PostHog analytics and the development log server.
+
+Record significant changes using the [decision template](decisions/0000-template.md).

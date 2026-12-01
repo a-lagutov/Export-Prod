@@ -1,0 +1,45 @@
+name: ci
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: ['**']
+
+jobs:
+  check-rules:
+    # Validate the source branch and commits on the server.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Check branch, title and commits
+        env:
+          MR_SOURCE_BRANCH: ${{ github.head_ref }}
+          MR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MR_TITLE: ${{ github.event.pull_request.title }}
+        run: python3 dev/check-mr-rules.py
+
+  checks:
+    if: github.event_name == 'pull_request' || github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        env:
+          HUSKY: '0'
+      - run: bash dev/check.sh
