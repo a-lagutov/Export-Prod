@@ -42,7 +42,7 @@ npm run watch     # Watch mode: rebuilds both app/figma.ts and app/index.tsx on 
 ```bash
 npm test          # vitest run — tests/unit/**/*.test.ts
 npm run test:watch
-npx tsc -p tests  # type-check tests (src/ has pre-existing type errors — filter output to files you care about)
+npx tsc -p tests  # type-check tests and the source they import
 ```
 
 - `tests/support/mock-figma.ts` — in-memory `figma` global (page/section/frame tree, `createSection`, `getNodeByIdAsync`, `exportAsync`, viewport, events, `figma.ui` channel). `loadCodeThread()` installs it, re-imports modules so `@create-figma-plugin/utilities` binds to it; `harness.send(name, ...args)` simulates UI `emit`, `harness.messagesNamed(name)` reads code-thread emits, `flushAsync()` settles async handlers.

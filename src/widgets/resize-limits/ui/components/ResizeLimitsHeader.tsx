@@ -63,7 +63,10 @@ export function ResizeLimitsHeader({
               { value: 'tree', children: <TreeIcon /> },
               { value: 'table', children: <TableIcon /> },
             ]}
-            onValueChange={onViewChange}
+            onValueChange={(value) => {
+              // Narrow the library's string to the supported views.
+              if (value === 'tree' || value === 'table') onViewChange(value)
+            }}
           />
         </div>
       </div>

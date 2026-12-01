@@ -114,7 +114,10 @@ export function SectionTreePanel({
             { value: 'tree', children: <TreeIcon /> },
             { value: 'table', children: <TableIcon /> },
           ]}
-          onValueChange={setView}
+          onValueChange={(value) => {
+            // Narrow the library's string to the supported views.
+            if (value === 'tree' || value === 'table') setView(value)
+          }}
         />
       </div>
 

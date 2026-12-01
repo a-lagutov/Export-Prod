@@ -2,10 +2,10 @@
 
 ## Toolchain
 
-Use Node.js 24 and npm for the Figma plugin. Install dependencies from
-`package-lock.json` with `npm ci`. Repository scripts use Bash, Git and
-Python 3.9 or newer. See the [testing guide](testing.md) for project and hook
-checks.
+Use Node.js 24 LTS (24.15.0 or later) and npm for the Figma plugin. Install
+dependencies from `package-lock.json` with `npm ci`. Repository scripts use
+Bash, Git and Python 3.9 or newer. The lint-staged hook requires Git 2.32 or
+newer. See the [testing guide](testing.md) for project and hook checks.
 
 ## Coding conventions
 

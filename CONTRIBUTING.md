@@ -11,7 +11,7 @@ npm ci
 npm run watch
 ```
 
-Use Node.js 24 and Python 3.9 or newer. In Figma, import the manifest at
+Use Node.js 24 LTS (24.15.0 or later) and Python 3.9 or newer. In Figma, import the manifest at
 `dist/manifest.json`. See the [testing guide](docs/testing.md) for checks.
 
 ## Hooks

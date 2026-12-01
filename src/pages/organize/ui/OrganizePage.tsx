@@ -125,7 +125,11 @@ export function OrganizePage() {
               { value: 'path', children: MODE_BY_PATH },
               { value: 'sections', children: MODE_SECTIONS },
             ]}
-            onValueChange={setInputMode}
+            onValueChange={(value) => {
+              // SegmentedControl reports a string even when all options use known modes.
+              if (value === 'fields' || value === 'path' || value === 'sections')
+                setInputMode(value)
+            }}
           />
         </div>
         <VerticalSpace space="small" />

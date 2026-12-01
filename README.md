@@ -16,7 +16,7 @@ In Figma: **Plugins → Development → Import plugin from manifest** → select
 
 ### Development
 
-Use Node.js 24 (the CI and release runtime), npm and Python 3.9 or newer for the repository tools.
+Use Node.js 24 LTS (24.15.0 or later), npm and Python 3.9 or newer for the repository tools.
 
 ```bash
 npm ci          # Install dependencies and activate Husky
@@ -216,7 +216,7 @@ Figma-плагин для пакетного экспорта фреймов в 
 
 ### Разработка
 
-Используйте Node.js 24, как в CI и релизной сборке, npm и Python 3.9 или новее для инструментов репозитория.
+Используйте Node.js 24 LTS (от версии 24.15.0), npm и Python 3.9 или новее для инструментов репозитория.
 
 ```bash
 npm ci          # Установка зависимостей и активация Husky

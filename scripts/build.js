@@ -87,6 +87,7 @@ async function build() {
 
   // 3. Bundle app/index.tsx → JS + CSS in memory (write: false avoids intermediate files on disk)
   const uiResult = await esbuild.build({
+    absWorkingDir: root,
     entryPoints: { ui: path.join(root, 'src/app/index.tsx') },
     bundle: true,
     outdir: path.join(root, 'dist'),
@@ -98,9 +99,9 @@ async function build() {
     jsx: 'automatic',
     jsxImportSource: 'preact',
     alias: {
-      react: path.resolve(root, 'node_modules/preact/compat/dist/compat.module.js'),
-      'react-dom': path.resolve(root, 'node_modules/preact/compat/dist/compat.module.js'),
-      'react/jsx-runtime': path.resolve(root, 'node_modules/preact/jsx-runtime/dist/jsxRuntime.module.js'),
+      react: 'preact/compat',
+      'react-dom': 'preact/compat',
+      'react/jsx-runtime': 'preact/jsx-runtime',
     },
     define: {
       ...envDefine,

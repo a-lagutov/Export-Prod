@@ -62,13 +62,13 @@ export async function assembleGif(
     originalFramePixels.forEach((pixels) => palette.addSample(pixels as unknown as BufferSource))
     const colors: QuantizedColor[] = await palette.generate()
 
-    const paletteColors = colors.map((color) => [color.rgb.r, color.rgb.g, color.rgb.b])
+    const paletteColors = colors.map((color) => [color.rgb.r, color.rgb.g, color.rgb.b] as const)
     const finder = new Finder(colors)
 
     // Quantize function: palette nearest-colour lookup via Finder.
     const paletteQuantize = (r: number, g: number, b: number, alpha: number) => {
       const idx = finder.findNearestIndex(r, g, b, alpha)
-      return paletteColors[idx] as readonly [number, number, number]
+      return paletteColors[idx]
     }
 
     // Dither each frame and place it on a new canvas for modern-gif.
