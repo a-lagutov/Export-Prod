@@ -16,10 +16,16 @@ In Figma: **Plugins → Development → Import plugin from manifest** → select
 
 ### Development
 
+Use Node.js 24 (the CI and release runtime), npm and Python 3.9 or newer for the repository tools.
+
 ```bash
+npm ci          # Install dependencies and activate Husky
 npm run watch   # Watch mode: rebuilds app/figma.ts + app/index.tsx on changes (NODE_ENV=development)
 npm run build   # Full build (app/figma.ts + app/index.tsx → dist/, NODE_ENV=production)
+dev/check.sh    # Run repository tests, ESLint, Vitest and the production build
 ```
+
+Import `dist/manifest.json` in Figma for local testing. See [contributing](CONTRIBUTING.md), [project rules](docs/project-rules.md), [architecture](docs/architecture.md), [testing](docs/testing.md) and the [pull request template](.github/PULL_REQUEST_TEMPLATE.md).
 
 #### Environment variables
 
@@ -210,10 +216,16 @@ Figma-плагин для пакетного экспорта фреймов в 
 
 ### Разработка
 
+Используйте Node.js 24, как в CI и релизной сборке, npm и Python 3.9 или новее для инструментов репозитория.
+
 ```bash
+npm ci          # Установка зависимостей и активация Husky
 npm run watch   # Watch-режим: пересборка app/figma.ts + app/index.tsx при изменениях (NODE_ENV=development)
 npm run build   # Полная сборка (app/figma.ts + app/index.tsx → dist/, NODE_ENV=production)
+dev/check.sh    # Тесты репозитория, ESLint, Vitest и продакшен-сборка
 ```
+
+Для локальной проверки импортируйте `dist/manifest.json` в Figma. См. [правила участия](CONTRIBUTING.md), [архитектуру](docs/architecture.md) и [проверки](docs/testing.md).
 
 #### Переменные окружения
 

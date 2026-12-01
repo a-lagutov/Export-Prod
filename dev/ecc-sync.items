@@ -1,0 +1,8 @@
+# Source paths from osmawx/ecc-sync/items.txt (7265ea738fcda67c312ef9160f29d63f613ff58a).
+# The project adapter retains upstream paths inside its local snapshot.
+agents/planner.md
+agents/code-reviewer.md
+agents/tdd-guide.md
+skills/tdd-workflow
+skills/verification-loop
+rules/common

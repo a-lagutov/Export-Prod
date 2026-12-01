@@ -2,6 +2,8 @@
 
 Guidance for Claude Code (claude.ai/code) in this repo.
 
+Follow the shared [agent instructions](AGENTS.md), including workflow sync and repository checks.
+
 ## Code Style
 
 ### Function Comments
@@ -49,7 +51,7 @@ npx tsc -p tests  # type-check tests (src/ has pre-existing type errors — filt
 - Known bugs pinned with `it.fails(...)`; flip to `it(...)` when fixed.
 - Not covered here: real image codecs (`convertFrame`, `assembleGif`), UI components/hooks, anything visual.
 
-Lint/format enforced by ESLint + Prettier via Husky pre-commit hook running `lint-staged`. Run `npm run prepare` once after clone to activate. Staged `ts`/`tsx` → `eslint --fix` + `prettier --write`; staged `js`/`json`/`css`/`md` → `prettier --write`.
+Run `dev/check.sh` for repository tests, lint, Vitest and the production build. Husky runs the shared Git policy checks. The pre-commit hook then formats staged files under `src/` with `lint-staged`. See [the testing guide](docs/testing.md).
 
 ## Environment Variables
 

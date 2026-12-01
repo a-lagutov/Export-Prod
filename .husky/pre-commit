@@ -1,1 +1,3 @@
-npx lint-staged
+# Check branch and identity before ESLint or Prettier can change staged files.
+dev/hooks/pre-commit "$@" || exit "$?"
+exec npx lint-staged

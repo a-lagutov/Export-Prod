@@ -1,0 +1,2 @@
+# Pass the commit message file through Husky to the shared hook.
+exec dev/hooks/commit-msg "$@"
