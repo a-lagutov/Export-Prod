@@ -4,11 +4,11 @@ Read the [README](README.md), [contributing guide](CONTRIBUTING.md) and [project
 
 Use the [plugin implementation notes](CLAUDE.md) for details on the Figma threads, UI behavior, environment variables and releases.
 
-## Caveman and ECC
+## Honey and ECC
 
-At session start run `python3 dev/ecc-sync.py --auto` from the repository root. Read the refreshed Markdown from `.local/workflow-sync/current/caveman/skills/<skill>/SKILL.md` or `.local/workflow-sync/current/ecc/skills/<skill>/SKILL.md`. Use the bundled links below if that snapshot is unavailable. The snapshot also contains the selected ECC agents and common rules. Use the instructions relevant to the task. Project permissions, attribution and tool choices take precedence over upstream examples.
+At session start run `python3 dev/ecc-sync.py --auto` from the repository root. Read the refreshed Markdown from `.local/workflow-sync/current/honey/skills/<skill>/SKILL.md` or `.local/workflow-sync/current/ecc/skills/<skill>/SKILL.md`. Use the bundled link for any skill missing from the snapshot. The snapshot also contains the selected ECC agents and common rules. Use the instructions relevant to the task. Project permissions, attribution and tool choices take precedence over upstream examples.
 
-Start chat in [Caveman full mode](.agents/skills/caveman/SKILL.md) unless the user chooses another style. Use normal project English in persistent artifacts. For commit messages and code review, consult the [commit](.agents/skills/caveman-commit/SKILL.md) and [review](.agents/skills/caveman-review/SKILL.md) guides as needed.
+Apply [Honey](.agents/skills/honey/SKILL.md) by default. Honor the user's choice of intensity or request to turn Honey off. Keep normal project English in persistent artifacts and follow the project's documentation, safety, and delegation rules. The bundled Markdown supports mode changes within the conversation. Use Honey's persistence hooks only when the corresponding native plugin is installed. Treat optional Honey tools and agents as opt-in. Follow the [commit rules](CONTRIBUTING.md#commits) for commit messages. Review correctness and regressions first. Use [Honey Review](.agents/skills/honey-review/SKILL.md) for a focused pass on unnecessary code and prose.
 
 Use the Everything Claude Code (ECC) [TDD workflow](.agents/skills/tdd-workflow/SKILL.md) for behavior changes and its [verification loop](.agents/skills/verification-loop/SKILL.md) before delivery. These are local Markdown instructions that any agent can follow directly.
 

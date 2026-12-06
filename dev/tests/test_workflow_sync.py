@@ -12,11 +12,11 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parents[1] / "ecc-sync.py"
 UPSTREAMS = {
     "ecc": "https://github.com/affaan-m/ECC.git",
-    "caveman": "https://github.com/JuliusBrussee/caveman.git",
+    "honey": "https://github.com/Green-PT/honey-for-devs.git",
 }
 SKILLS = {
     "ecc": ("tdd-workflow", "verification-loop"),
-    "caveman": ("caveman", "caveman-commit", "caveman-review"),
+    "honey": ("honey", "honey-review"),
 }
 
 
@@ -100,7 +100,7 @@ class WorkflowSyncTest(unittest.TestCase):
     def update_upstreams(self):
         """Publish new versions of a required skill in both upstreams."""
         self.write_skill(self.upstreams["ecc"] / "skills", "tdd-workflow", "second ECC version")
-        self.write_skill(self.upstreams["caveman"] / "skills", "caveman", "second Caveman version")
+        self.write_skill(self.upstreams["honey"] / "skills", "honey", "second Honey version")
         for repository in self.upstreams.values():
             self.commit(repository)
 
@@ -112,7 +112,7 @@ class WorkflowSyncTest(unittest.TestCase):
         self.sync("--force")
         for family, skill, version in (
             ("ecc", "tdd-workflow", "second ECC version"),
-            ("caveman", "caveman", "second Caveman version"),
+            ("honey", "honey", "second Honey version"),
         ):
             local_skill = self.current / family / "skills" / skill / "SKILL.md"
             self.assertIn(version, local_skill.read_text(encoding="utf-8"))
@@ -132,6 +132,21 @@ class WorkflowSyncTest(unittest.TestCase):
         os.utime(self.current / "revisions.json", (0, 0))
         self.sync("--auto")
         self.assertNotEqual(self.snapshot(self.current), fresh)
+
+    def test_auto_refresh_replaces_a_fresh_legacy_snapshot(self):
+        """Refresh after upgrading from Caveman, even inside the freshness window."""
+        self.sync("--force")
+        state = self.current / "revisions.json"
+        revisions = json.loads(state.read_text(encoding="utf-8"))
+        revisions["caveman"] = revisions.pop("honey")
+        (self.current / "honey").rename(self.current / "caveman")
+        state.write_text(json.dumps(revisions), encoding="utf-8")
+
+        self.sync("--auto")
+        revisions = json.loads(state.read_text(encoding="utf-8"))
+        self.assertIn("honey", revisions)
+        self.assertNotIn("caveman", revisions)
+        self.assertTrue((self.current / "honey/skills/honey/SKILL.md").is_file())
 
     def test_missing_upstream_skill_preserves_the_last_good_snapshot(self):
         """Reject an incomplete upstream checkout without publishing a partial refresh."""
@@ -176,7 +191,7 @@ class WorkflowSyncTest(unittest.TestCase):
         previous = self.snapshot(self.current)
         self.assertTrue(previous)
         self.update_upstreams()
-        self.upstreams["caveman"].rename(self.root / "unavailable")
+        self.upstreams["honey"].rename(self.root / "unavailable")
         self.sync("--force", expect_success=False)
         self.assertEqual(self.snapshot(self.current), previous)
         self.sync("--auto", "--force")
@@ -258,6 +273,6 @@ PYTHON
         self.sync("--force")
         self.assertEqual(json.loads(revisions.read_text(encoding="utf-8"))["ecc_engine"], "osmawx/ecc-sync")
         self.assertIn("second ECC version", (self.current / "ecc/skills/tdd-workflow/SKILL.md").read_text())
-        self.assertIn("second Caveman version", (self.current / "caveman/skills/caveman/SKILL.md").read_text())
+        self.assertIn("second Honey version", (self.current / "honey/skills/honey/SKILL.md").read_text())
         self.assertEqual(self.snapshot(tool), original_tool)
         self.assertEqual(self.snapshot(outside), original_outside)

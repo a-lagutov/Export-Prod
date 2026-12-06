@@ -10,9 +10,12 @@ npm run test:watch    # Run Vitest in watch mode
 npm run build         # Write the importable plugin to dist/
 ```
 
-The full command refreshes the local ECC and Caveman snapshot automatically.
-For an offline run, use `WORKFLOW_SYNC_OFFLINE=1 dev/check.sh`. Hook and
-sync tests use disposable Git repositories and local fixture remotes.
+The full command checks for ECC and Honey updates. The active revisions are
+recorded in `.local/workflow-sync/current/revisions.json`, with successful
+refreshes cached for 24 hours. Run `python3 dev/ecc-sync.py --force` to refresh
+immediately. For an offline run, use `WORKFLOW_SYNC_OFFLINE=1 dev/check.sh`.
+See [AGENTS.md](../AGENTS.md#honey-and-ecc) for the bundled workflow links.
+Hook and sync tests use disposable Git repositories and local fixture remotes.
 The project commands are tracked in [dev/project.conf](../dev/project.conf).
 
 ## Plugin checks

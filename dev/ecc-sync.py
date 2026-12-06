@@ -1,4 +1,4 @@
-"""Synchronize selected ECC and Caveman Markdown into a project-local snapshot."""
+"""Synchronize selected ECC and Honey Markdown into a project-local snapshot."""
 import argparse
 from contextlib import contextmanager
 from functools import lru_cache
@@ -18,9 +18,9 @@ ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / ".local/workflow-sync"
 SOURCES = {
     "ecc": "https://github.com/affaan-m/ECC.git",
-    "caveman": "https://github.com/JuliusBrussee/caveman.git",
+    "honey": "https://github.com/Green-PT/honey-for-devs.git",
 }
-CAVEMAN_ITEMS = ("skills/caveman", "skills/caveman-commit", "skills/caveman-review")
+HONEY_ITEMS = ("skills/honey", "skills/honey-review")
 DAY = 86400
 ECC_SYNC_SHA256 = "5b7566946e5ad165d80c319f6d7c0e6096c8f330fbb10e1faa947580efea71cb"
 
@@ -168,23 +168,24 @@ def refresh(force):
     state = current / "revisions.json"
     if not force and state.is_file() and 0 <= time.time() - state.stat().st_mtime < DAY:
         try:
-            selection = json.loads(state.read_text()).get("selection")
+            revisions = json.loads(state.read_text())
+            # A fresh Caveman snapshot can have the same ECC selection after migration.
+            if revisions.get("honey") and revisions.get("selection") == signature:
+                return
         except (ValueError, AttributeError):
-            selection = None
-        if selection == signature:
-            return
+            pass
 
     with tempfile.TemporaryDirectory(dir=CACHE) as temporary:
         work = Path(temporary)
         snapshot = work / "snapshot"
         revisions = {"ecc": stage_source("ecc", items, work, snapshot, native),
-                     "caveman": stage_source("caveman", CAVEMAN_ITEMS, work, snapshot),
+                     "honey": stage_source("honey", HONEY_ITEMS, work, snapshot),
                      "ecc_engine": engine}
         revisions["selection"] = signature
         content = json.dumps(revisions, indent=2, sort_keys=True) + "\n"
         if not force and state.is_file() and state.read_text() == content:
             os.utime(state, None)
-            print("ECC and Caveman are current.")
+            print("ECC and Honey are current.")
             return
         (snapshot / "revisions.json").write_text(content, encoding="utf-8")
         # A single relative link switches both upstreams together and survives project relocation.
@@ -202,7 +203,7 @@ def refresh(force):
         for old in CACHE.glob("snapshot-tmp*"):
             if old not in (published, previous) and not old.is_symlink() and (old / "revisions.json").is_file():
                 shutil.rmtree(old)
-        print(f"Updated ECC {revisions['ecc'][:12]} and Caveman {revisions['caveman'][:12]}.")
+        print(f"Updated ECC {revisions['ecc'][:12]} and Honey {revisions['honey'][:12]}.")
 
 
 def main():
