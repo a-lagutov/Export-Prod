@@ -179,6 +179,21 @@ describe('scanPage', () => {
 })
 
 describe('getSectionsHierarchy', () => {
+  it('skips unsupported formats and non-section children at every hierarchy level', () => {
+    harness.build([
+      frame(1, 1),
+      section('HTML'),
+      section('PNG', [
+        frame(1, 1),
+        section('C', [frame(1, 1), section('P', [frame(1, 1), section('cr')])]),
+      ]),
+    ])
+
+    expect(frameApi.getSectionsHierarchy()).toEqual([
+      { name: 'PNG', channels: [{ name: 'C', platforms: [{ name: 'P', creatives: ['cr'] }] }] },
+    ])
+  })
+
   it('returns plain names, keeping empty levels (unlike scanPage)', () => {
     harness.build([
       section(' JPG ', [

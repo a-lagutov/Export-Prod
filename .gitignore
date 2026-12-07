@@ -2,6 +2,7 @@ node_modules/
 
 # Build output
 dist
+/dist-figma-test/
 
 # OS
 .DS_Store

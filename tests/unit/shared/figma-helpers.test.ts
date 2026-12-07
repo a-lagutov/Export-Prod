@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createMockFigma,
   frame,
@@ -82,6 +82,14 @@ describe('fitSectionToChildren', () => {
 })
 
 describe('resizeSectionOnly', () => {
+  it('leaves an empty section at its previous size and position', () => {
+    const [sectionNode] = harness.build([
+      section('empty', [], { x: 5, y: 7, width: 41, height: 39 }),
+    ])
+    helpers.resizeSectionOnly(asSection(sectionNode), 20)
+    expect(sectionNode).toMatchObject({ x: 5, y: 7, width: 41, height: 39 })
+  })
+
   it('grows to the far edge of children plus padding without moving anything', () => {
     const [sectionNode] = harness.build([
       section('s', [frame(100, 50, { x: 250, y: 250 })], { x: 9, y: 9 }),
@@ -90,6 +98,24 @@ describe('resizeSectionOnly', () => {
     expect(sectionNode).toMatchObject({ x: 9, y: 9, width: 600, height: 550 })
     expect(sectionNode.children[0]).toMatchObject({ x: 250, y: 250 })
   })
+})
+
+describe('section resize compatibility', () => {
+  it.each(['fitSectionToChildren', 'resizeSectionOnly'] as const)(
+    'falls back to resize for %s',
+    (operation) => {
+      const [sectionNode] = harness.build([section('legacy', [frame(30, 20, { x: 10, y: 10 })])])
+      const resize = vi.fn()
+      Object.assign(sectionNode, { resize })
+      vi.spyOn(sectionNode, 'resizeWithoutConstraints').mockImplementation(() => {
+        throw new Error('Unsupported section resize API')
+      })
+
+      helpers[operation](asSection(sectionNode), 10)
+
+      expect(resize).toHaveBeenCalledExactlyOnceWith(50, 40)
+    },
+  )
 })
 
 describe('setSectionFill', () => {

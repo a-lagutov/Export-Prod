@@ -8,6 +8,7 @@ import {
   distinctChannelValues,
   gradientPixels,
   installFakeCanvas,
+  installFakeImages,
   type EncodeCall,
   type SizeModel,
 } from '../../support/fake-canvas'
@@ -234,4 +235,35 @@ describe('compressPngToTarget', () => {
     expect(calls).toHaveLength(3 * 8)
     expect(blob.size).toBeLessThanOrEqual(target)
   })
+})
+
+describe('convertFrame', () => {
+  it.each([
+    ['png', 'image/png', null, undefined],
+    ['jpg', 'image/jpeg', null, 1],
+    ['webp', 'image/webp', null, 1],
+    ['png', 'image/png', 3000, undefined],
+    ['webp', 'image/webp', 3000, 0.5],
+  ])(
+    'decodes a frame and selects the %s encoder for limit %s',
+    async (format, mimeType, limit, firstQuality) => {
+      const compression = await loadCompression()
+      const { calls } = installFakeCanvas(mimeType === 'image/png' ? pngSizeModel : rasterSizeModel)
+      installFakeImages(WIDTH, HEIGHT, [gradientPixels(WIDTH, HEIGHT)])
+      const revoke = vi.spyOn(URL, 'revokeObjectURL')
+
+      const result = await compression.convertFrame(new Uint8Array([0x89, 0x50]), format, limit)
+
+      expect(result.type).toBe(mimeType)
+      expect(calls[0]).toMatchObject({ mimeType, quality: firstQuality })
+      expect(calls[0].pixels).toHaveLength(WIDTH * HEIGHT * 4)
+      expect(revoke).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^blob:/))
+      if (limit) {
+        expect(calls.length).toBeGreaterThan(1)
+        expect(result.size).toBeLessThanOrEqual(limit)
+      } else {
+        expect(calls).toHaveLength(1)
+      }
+    },
+  )
 })

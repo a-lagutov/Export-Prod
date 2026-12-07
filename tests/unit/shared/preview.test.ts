@@ -12,6 +12,12 @@ describe('escHtml', () => {
 })
 
 describe('buildPreviewHtml', () => {
+  it('includes animated GIFs in the same gallery as still images', () => {
+    const html = buildPreviewHtml(['Web/creative/slide.gif', 'Web/creative/still.png'])
+    expect(html).toContain('<img src="Web/creative/slide.gif" alt="slide.gif" loading="lazy">')
+    expect(html).toContain('<img src="Web/creative/still.png" alt="still.png" loading="lazy">')
+  })
+
   it('renders every path as an <img> and groups by folders', () => {
     const html = buildPreviewHtml([
       'Ch/VK/creative-1/300x250.jpg',
