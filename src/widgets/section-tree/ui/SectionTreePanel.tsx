@@ -6,7 +6,7 @@ import { LABEL_ADD_TO_SECTION, MSG_SELECT_FRAMES } from '../../../shared/config/
 import { SectionTree } from './components/SectionTree'
 import { SectionTableHeader } from './components/SectionTableHeader'
 import { SectionTableRow } from './components/SectionTableRow'
-import { TreeIcon, TableIcon } from '../../resize-limits/ui/components/ViewToggleIcons'
+import { TreeIcon, TableIcon } from '../../../shared/ui/ViewToggleIcons'
 import type { SectionFormat } from '../../../entities/frame/model/types'
 
 /** Flat row derived from the section hierarchy for the table view. */

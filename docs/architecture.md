@@ -15,13 +15,23 @@ The threads exchange typed messages through `emit` and `on` from
 `@create-figma-plugin/utilities`. Both use
 [shared config](../src/shared/config/index.ts). Source dependencies run
 from `app` through `pages`, `widgets`, `features`, `entities` and `shared`.
-Higher layers can import lower layers. Features own export and placement
-flows. Frame scanning and tree data belong to the frame entity.
+ESLint enforces imports from lower layers and within the same slice. App
+and Shared can also import across their own segments. Features own export
+and placement flows. Frame scanning and tree data belong to the frame entity.
+
+## Figma UI components
+
+Use Figma-styled components from the community Create Figma Plugin toolkit
+(`@create-figma-plugin/ui`) wherever they support the interaction. The plugin
+uses library buttons, text fields, numeric inputs, segmented controls and
+icons. Extend these components with local wrappers when the interaction
+needs additional behavior.
 
 ## Build and release
 
 [Build scripts](../scripts) bundle the two entry points into `dist/code.js`
-and `dist/ui.html`, with network settings in `dist/manifest.json`. The
+and `dist/ui.html` directly with esbuild. They also generate
+`dist/manifest.json` with the plugin's network settings. The
 [release workflow](../.github/workflows/release.yml) packages `dist/` on a
 version-tag push. See the [implementation notes](../CLAUDE.md) for environment
 precedence, optional PostHog analytics and the development log server.
