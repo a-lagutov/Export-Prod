@@ -1,7 +1,9 @@
+import { GifDelayField } from '../../../../shared/ui/GifDelayField'
 import { useState, useRef } from 'preact/hooks'
 import { NumInput } from '../../../../shared/ui/NumInput'
-import { SUFFIX_MB } from '../../../../shared/config/strings'
+import { useI18n } from '../../../../shared/i18n/useI18n'
 import type { TreeNode } from '../../../../entities/frame/model/types'
+import { getGifFrameCount } from '../../../../entities/frame/model/tree'
 
 /**
  * A single frame row in the tree view of the `Resizes` screen.
@@ -12,22 +14,28 @@ import type { TreeNode } from '../../../../entities/frame/model/types'
  * @param root0.node
  * @param root0.formatTag
  * @param root0.frameSizes
+ * @param root0.gifDelay Optional GIF delay input.
+ * @param root0.gifDelay.value
+ * @param root0.gifDelay.onChange
  * @param root0.onFrameSizeChange
  */
 export function FrameRow({
   node,
   formatTag,
   frameSizes,
+  gifDelay,
   onFrameSizeChange,
 }: {
   node: TreeNode
   formatTag: string
   frameSizes: Record<string, string>
+  gifDelay?: { value: string; onChange: (value: string) => void }
   onFrameSizeChange: (key: string, value: string) => void
 }) {
+  const { strings, plurals } = useI18n()
   const key = `${node.name}_${formatTag}`
   const nameNoExt = node.name.replace(/\.[^.]+$/, '')
-  const gifInfo = formatTag === 'gif' ? node.size?.match(/\(\d+ frames?\)/) : null
+  const gifFrameCount = formatTag === 'gif' ? getGifFrameCount(node) : undefined
   const containerRef = useRef<HTMLDivElement>(null)
   const [hovered, setHovered] = useState(false)
 
@@ -44,21 +52,26 @@ export function FrameRow({
       }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      onClick={() => containerRef.current?.querySelector('input')?.focus()}
+      onClick={(event) => {
+        if (!(event.target instanceof HTMLInputElement))
+          containerRef.current?.querySelector('input')?.focus()
+      }}
     >
       <span style={{ flex: 1, fontSize: 11, color: 'var(--figma-color-text)' }}>
         {nameNoExt}
-        {gifInfo && (
+        {gifFrameCount !== undefined && (
           <span style={{ fontSize: 10, color: 'var(--figma-color-text-tertiary)', marginLeft: 4 }}>
-            {gifInfo[0]}
+            ({plurals.gifFrames(gifFrameCount)})
           </span>
         )}
       </span>
+      {gifDelay && <GifDelayField {...gifDelay} />}
       <div style={{ flexShrink: 0, width: 72 }}>
         <NumInput
           value={frameSizes[key] ?? ''}
           onChange={(v) => onFrameSizeChange(key, v)}
-          suffix={SUFFIX_MB}
+          suffix={strings.limits.kilobytes}
+          label={strings.limits.sizeLimit}
           containerRef={containerRef}
         />
       </div>

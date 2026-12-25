@@ -1,5 +1,5 @@
 import { FlatTableRow } from '../../../../shared/ui/FlatTableRow'
-import { BTN_ADD_FRAMES_TITLE, MSG_SELECT_FRAMES } from '../../../../shared/config/strings'
+import { useI18n } from '../../../../shared/i18n/useI18n'
 
 /**
  * A flat table row for the section-add table view.
@@ -27,6 +27,7 @@ export function SectionTableRow({
   onAdd: () => void
   enabled: boolean
 }) {
+  const { strings } = useI18n()
   return (
     <FlatTableRow
       format={format}
@@ -41,7 +42,10 @@ export function SectionTableRow({
             e.stopPropagation()
             if (enabled) onAdd()
           }}
-          title={enabled ? BTN_ADD_FRAMES_TITLE : MSG_SELECT_FRAMES}
+          aria-label={enabled ? strings.organize.addSelectedFrames : strings.organize.selectFrames}
+          data-tooltip={
+            enabled ? strings.organize.addSelectedFrames : strings.organize.selectFrames
+          }
           style={{
             width: 18,
             height: 18,

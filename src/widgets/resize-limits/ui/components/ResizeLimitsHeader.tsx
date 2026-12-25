@@ -1,6 +1,6 @@
 import { SegmentedControl } from '@create-figma-plugin/ui'
 import { SearchInput } from '../../../../shared/ui/SearchInput'
-import { LABEL_RESIZE_LIMITS } from '../../../../shared/config/strings'
+import { useI18n } from '../../../../shared/i18n/useI18n'
 import { TreeIcon, TableIcon } from '../../../../shared/ui/ViewToggleIcons'
 
 /**
@@ -27,6 +27,7 @@ export function ResizeLimitsHeader({
   onSearch: (v: string) => void
   onBack: () => void
 }) {
+  const { strings } = useI18n()
   return (
     <div
       style={{
@@ -51,7 +52,7 @@ export function ResizeLimitsHeader({
           >
             ←
           </span>
-          <span style={{ fontWeight: 600, fontSize: 13 }}>{LABEL_RESIZE_LIMITS}</span>
+          <span style={{ fontWeight: 600, fontSize: 13 }}>{strings.limits.resizeLimits}</span>
         </div>
         <div
           onClick={(e) => e.stopPropagation()}

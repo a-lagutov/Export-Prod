@@ -25,7 +25,7 @@ npm run build   # Full build (app/figma.ts + app/index.tsx → dist/, NODE_ENV=p
 dev/check.sh    # Run repository tests, ESLint, Vitest and the production build
 ```
 
-Import `dist/manifest.json` in Figma for local testing. See [contributing](CONTRIBUTING.md), [project rules](docs/project-rules.md), [architecture](docs/architecture.md), [testing](docs/testing.md) and the [pull request template](.github/PULL_REQUEST_TEMPLATE.md).
+Import `dist/manifest.json` in Figma for local testing. See [contributing](CONTRIBUTING.md), [project rules](docs/project-rules.md), [architecture](docs/architecture.md), [testing](docs/testing.md), [UI quality checks](docs/ui-quality.md) and the [pull request template](.github/PULL_REQUEST_TEMPLATE.md).
 
 #### Environment variables
 
@@ -64,7 +64,7 @@ Format (JPG / PNG / WEBP / GIF)
   └─ Channel (e.g., 5_Context_Media)
        └─ Platform (e.g., VK, TG, Bigo)
             └─ Creative (e.g., 1234-card)
-                 └─ Frame(s) / Component instance(s)
+                 └─ Frames / Components / Instances
 ```
 
 Format section names must exactly match the format name (case-insensitive).
@@ -90,9 +90,9 @@ Multiple words in a name are separated by dots:
 
 Frames within a creative are grouped into animations by Y-position (frames on the same horizontal line = one GIF animation). Frames are sorted left-to-right by X.
 
-### Placing Frames (Place Tab)
+### Placing Frames (Organizer Tab)
 
-The **Place** tab lets you organize frames into the 4-level section hierarchy. Three input modes are available via a segmented control:
+The **Organizer** tab lets you organize frames into the 4-level section hierarchy. Three input modes are available via a segmented control:
 
 - **По полям** — separate fields for Format / Channel / Platform / Creative with autocomplete.
 - **Путь** — single slash-separated path input (`Format/Channel/Platform/Creative`) with segment-aware autocomplete and a breadcrumb hint.
@@ -100,7 +100,7 @@ The **Place** tab lets you organize frames into the 4-level section hierarchy. T
 
 In "По полям" and "Путь" modes:
 
-1. Select one or more frames on the page.
+1. Select frames, components, or instances. Layers selected inside a component, variant set, or instance are copied so the original stays in place.
 2. Fill in Format / Channel / Platform / Creative.
 3. Click **"Поместить в секции"** — the plugin creates missing sections, places the frames inside the creative section, and resizes all parent sections to fit.
 
@@ -113,18 +113,20 @@ Layout rules:
 
 ### Export
 
+Use the checkboxes in **Platform limits** to choose formats and platforms for one ZIP. A format checkbox controls all its platforms. All platforms are selected by default.
+
 When clicking "Export":
 
-1. All frames are automatically renamed to `{width}x{height}` (e.g., `1080x1920`); dimensions are rounded to integers to avoid Figma float precision artefacts. The same renaming also happens when running **"Выровнять секции"** (Align sections).
+1. Frames in the selected platforms are automatically renamed to `{width}x{height}` (e.g., `1080x1920`); dimensions are rounded to integers to avoid Figma float precision artefacts. The same renaming also happens when running **"Выровнять секции"** (Align sections).
 2. Frames are exported one at a time (PNG → target format).
 3. Compression is applied to meet file size limits.
 4. Results are packaged into ZIP.
 
-The Export button is always visible at the bottom of the window. After export completes, it is replaced by the **Download ZIP** button which shows the ZIP size and file count (e.g. `Скачать ZIP · 2.34 МБ · 42 файла`). If only a specific format or platform was exported, the label includes that filter (e.g. `Скачать ZIP JPG` or `Скачать ZIP VK`). A **preview.html** file is also included in the ZIP — open it in a browser to review all exported images as a gallery.
+The Export button is always visible at the bottom of the window. After export completes, it is replaced by the **Download ZIP** button which shows the ZIP size and file count (e.g. `Скачать ZIP · 2340 КБ · 42 файла`). If only a specific format or platform was exported, the label includes that filter (e.g. `Скачать ZIP JPG` or `Скачать ZIP VK`). A **preview.html** file is also included in the ZIP — open it in a browser to review all exported images as a gallery.
 
 #### File Size Limits
 
-Limits are set in the plugin interface — globally per platform or individually per frame (in MB). Per-frame limits are accessed via the **Resizes** button, which opens a dedicated screen. The button shows the total frame count.
+Limits are set in the plugin interface — globally per platform or individually per frame (in KB). Per-frame limits are accessed via the **Resizes** button, which opens a dedicated screen. The button shows the total frame count.
 
 The screen has a search field and two view modes toggled by icons in the header:
 
@@ -133,15 +135,18 @@ The screen has a search field and two view modes toggled by icons in the header:
 
 #### Compression Algorithm
 
-All formats use Floyd-Steinberg / Bayer / Jarvis-Judice-Ninke dithering. The active algorithm and per-format candidate search are configured in `src/shared/config/index.ts` (`DITHER_METHOD`, `JPG/PNG/GIF_DITHER_CANDIDATES`).
+JPG and PNG use embedded codecs. GIF uses the fixed [banner delivery method](.agents/skills/creative-banner-delivery/references/media.md#gif).
 
-| Format     | Method                                                                                                   |
-| ---------- | -------------------------------------------------------------------------------------------------------- |
-| JPG / WebP | Binary search over `quality` (0–1); dithering applied as pre-processing at `JPG_DITHER_LEVELS`          |
-| PNG        | Binary search over quantisation levels (2–256) with dithering applied during quantisation               |
-| GIF        | Binary search over `maxColors` (2–255) with dithering; palette via `modern-palette`, frames pre-dithered |
+| Format | Method |
+| ------ | ------ |
+| JPG | MozJPEG with fixed 4:4:4 sampling; search quality without pre-dithering. |
+| PNG | Keep a fitting original, try lossless OxiPNG, then an adaptive libimagequant palette. |
+| WebP | Canvas quality search with the configured dithering. |
+| GIF | 2× sRGB PNG renders averaged down to the requested size before libimagequant. |
 
-With `*_DITHER_CANDIDATES=true` all three algorithms are tried and the best result is kept. With `false` `DITHER_METHOD` is used directly (faster). Selected method is logged in dev mode.
+GIF runs offline in the plugin, without a companion service. It compares Floyd–Steinberg strengths 1.0 and 0.7 using shared and per-frame palettes, with fixed 256-entry color tables at `speed=1`. It tries no dithering only if neither dithered level fits. Among fitting variants, it minimizes mean per-channel RMS error plus penalties for coherent color bias on smooth gradients, distorted local contrast on edges and in flat areas, and flicker in unchanged pixels, including the loop boundary. If all variants exceed the cap, it first reuses unchanged source pixels via transparent frame updates. If necessary, it then matches similar sequences of palette indices in the GIF LZW dictionary, using the original pixels to limit color error. This lossy step may add grain. It keeps every used palette entry and never shrinks the palette to meet the cap. It writes changed regions where possible and verifies the decoded frames, loop and delays (10 ms precision). Limits use decimal kilobytes (1 KB = 1,000 bytes). A GIF that cannot fit at native dimensions and timing is reported and excluded from the ZIP and preview. No empty ZIP is offered if every GIF fails.
+
+Distribution note: the WebAssembly wrapper is MIT; [libimagequant](https://pngquant.org/lib/) itself is GPL-3.0-or-later or commercially licensed. Review distribution terms before publishing a build.
 
 #### ZIP Path Mode
 
@@ -163,7 +168,7 @@ Two-thread Figma plugin model with Feature-Sliced Design:
 | `src/shared/lib/figma.ts`                       | Main thread                | `isSection`, `isFrame`, `isExportableNode`, `fitSectionToChildren`, `resizeSectionOnly`, `setSectionFill` |
 | `src/app/index.tsx`                             | UI thread (iframe, Preact) | Entry point — mounts `Root`, contains global CSS                                               |
 | `src/pages/export/ui/ExportPage.tsx`            | —                          | Export tab — screen state, calls `useExport()`                                                 |
-| `src/pages/organize/ui/OrganizePage.tsx`        | —                          | Place tab component                                                                            |
+| `src/pages/organize/ui/OrganizePage.tsx`        | —                          | Organizer tab component                                                                            |
 | `src/widgets/resize-limits/ui/`                 | —                          | Per-frame size limits sub-screen (tree/table) + components                                     |
 | `src/widgets/platform-limits/ui/`               | —                          | Per-format/platform limits section + `FormatRow`, `PlatformRow`, `GifDelayRow`                 |
 | `src/widgets/section-tree/ui/`                  | —                          | Section tree panel (tree/table view) + node components                                         |
@@ -172,7 +177,7 @@ Two-thread Figma plugin model with Feature-Sliced Design:
 | `src/features/place-sections/ui/components/`    | —                          | `SelectionIndicator`, `PlaceResultMessage`, `PathField`, `PathInput`                           |
 | `src/entities/frame/model/`                     | —                          | Frame/tree types and tree filtering utilities                                                  |
 | `src/shared/ui/`                                | —                          | Shared UI: `TagBadge`, `NumInput`, `ProgressBar`, `TabBar`, `ResizeHandle`, `ComboboxDropdown`, `FlatTableHeader`, `FlatTableRow`, `SearchInput` |
-| `src/shared/config/strings.ts`                  | —                          | Centralised string constants for all user-visible UI text |
+| `src/shared/i18n/`                  | —                          | Locale catalogs, message templates, and plural forms |
 | `src/shared/lib/`                               | —                          | Pure utilities: compression, GIF assembly, HTML preview, declension, Figma helpers             |
 | `src/shared/config/index.ts`                    | —                          | Central config: window size, layout constants, compression parameters, `FORMATS`               |
 | `src/shared/analytics/index.ts`                 | —                          | PostHog analytics                                                                              |
@@ -195,7 +200,8 @@ Communication between threads via `emit` / `on` from `@create-figma-plugin/utili
 | Package                   | Purpose                               |
 | ------------------------- | ------------------------------------- |
 | `jszip`                   | ZIP assembly in the browser           |
-| `modern-gif`              | GIF encoding on the main thread       |
+| `libimagequant-wasm` / `omggif` | Offline palette quantization and GIF encoding |
+| `modern-gif` | Independent GIF decoder for tests |
 | `preact`                  | UI framework                          |
 | `@create-figma-plugin/ui` | Figma-styled UI components            |
 | `@figma/plugin-typings`   | TypeScript types for Figma Plugin API |
@@ -264,7 +270,7 @@ POSTHOG_KEY=phc_...
   └─ Канал (например: 5_Context_Media)
        └─ Площадка (например: VK, TG, Bigo)
             └─ Креатив (например: 1234-card)
-                 └─ Фреймы / Компонентные инстансы
+                 └─ Фреймы / Компоненты / Инстансы
 ```
 
 Имена секций формата должны точно совпадать с названием формата (регистр не важен).
@@ -290,9 +296,9 @@ xxxx-yyy
 
 Фреймы внутри одного креатива группируются в анимацию по Y-позиции (фреймы на одной горизонтали = одна GIF-анимация). Кадры сортируются слева направо по X.
 
-### Размещение фреймов (вкладка «Разместить»)
+### Размещение фреймов (вкладка «Органайзер»)
 
-Вкладка **Разместить** позволяет раскладывать фреймы по 4-уровневой иерархии секций. Доступны три режима ввода (сегментированный контрол):
+Вкладка **Органайзер** позволяет раскладывать фреймы по 4-уровневой иерархии секций. Доступны три режима ввода (сегментированный контрол):
 
 - **По полям** — отдельные поля Формат / Канал / Площадка / Креатив с автодополнением.
 - **Путь** — единое поле со слэш-разделителем (`Формат/Канал/Площадка/Креатив`) и контекстным автодополнением по сегментам.
@@ -300,7 +306,7 @@ xxxx-yyy
 
 В режимах «По полям» и «Путь»:
 
-1. Выделите один или несколько фреймов на странице.
+1. Выделите фреймы, компоненты или инстансы. Слои, выбранные внутри компонента, набора вариантов или инстанса, копируются без перемещения оригинала.
 2. Заполните нужные поля.
 3. Нажмите **«Поместить в секции»** — плагин создаст недостающие секции, поместит фреймы в секцию креатива и обновит размеры всех родительских секций.
 
@@ -313,18 +319,20 @@ xxxx-yyy
 
 ### Экспорт
 
+Чекбоксами в разделе **«Лимиты по площадкам»** выберите форматы и площадки для одного ZIP. Чекбокс формата управляет всеми его площадками. По умолчанию выбраны все площадки.
+
 При нажатии «Экспорт»:
 
-1. Все фреймы автоматически переименовываются в `{ширина}x{высота}` (например, `1080x1920`); размеры округляются до целых, чтобы избежать артефактов float-точности Figma. То же переименование выполняется при нажатии **«Выровнять секции»**.
+1. Фреймы на выбранных площадках автоматически переименовываются в `{ширина}x{высота}` (например, `1080x1920`); размеры округляются до целых, чтобы избежать артефактов float-точности Figma. То же переименование выполняется при нажатии **«Выровнять секции»**.
 2. Фреймы экспортируются по одному (PNG → целевой формат).
 3. Применяется сжатие для соблюдения лимитов по размеру файла.
 4. Результат упаковывается в ZIP.
 
-Кнопка «Экспорт» всегда видна внизу окна. После завершения она заменяется кнопкой **«Скачать ZIP»**, на которой отображается размер архива и количество файлов (например, `Скачать ZIP · 2.34 МБ · 42 файла`). Если экспортировался только конкретный формат или площадка, это отображается в метке кнопки (например, `Скачать ZIP JPG` или `Скачать ZIP VK`). В ZIP также включается файл **preview.html** — откройте его в браузере для просмотра всех экспортированных изображений галереей.
+Кнопка «Экспорт» всегда видна внизу окна. После завершения она заменяется кнопкой **«Скачать ZIP»**, на которой отображается размер архива и количество файлов (например, `Скачать ZIP · 2340 КБ · 42 файла`). Если экспортировался только конкретный формат или площадка, это отображается в метке кнопки (например, `Скачать ZIP JPG` или `Скачать ZIP VK`). В ZIP также включается файл **preview.html** — откройте его в браузере для просмотра всех экспортированных изображений галереей.
 
 #### Лимиты размера
 
-Лимиты задаются в интерфейсе плагина — глобально по площадке или отдельно для каждого фрейма (в МБ). Лимиты по фреймам доступны через кнопку **Ресайзы**, которая открывает отдельный экран. На кнопке отображается общее количество файлов.
+Лимиты задаются в интерфейсе плагина — глобально по площадке или отдельно для каждого фрейма (в КБ). Лимиты по фреймам доступны через кнопку **Ресайзы**, которая открывает отдельный экран. На кнопке отображается общее количество файлов.
 
 На экране есть строка поиска и два режима отображения, переключаемых иконками в заголовке:
 
@@ -333,15 +341,16 @@ xxxx-yyy
 
 #### Алгоритм сжатия
 
-Все форматы используют дизеринг (Floyd-Steinberg / Bayer / Jarvis-Judice-Ninke). Активный алгоритм и режим поиска кандидатов настраиваются в `src/shared/config/index.ts` (`DITHER_METHOD`, `JPG/PNG/GIF_DITHER_CANDIDATES`).
+JPG и PNG используют встроенные кодеки. Для GIF всегда используется [метод подготовки баннеров](.agents/skills/creative-banner-delivery/references/media.md#gif).
 
-| Формат     | Метод                                                                                                              |
-| ---------- | ------------------------------------------------------------------------------------------------------------------ |
-| JPG / WebP | Бинарный поиск по `quality` (0–1); дизеринг применяется как пре-обработка на `JPG_DITHER_LEVELS` уровнях          |
-| PNG        | Бинарный поиск по уровням квантования (2–256) с дизерингом во время квантования                                   |
-| GIF        | Бинарный поиск по `maxColors` (2–255) с дизерингом; палитра через `modern-palette`, кадры пре-дизерятся           |
+| Формат | Метод |
+| ------ | ----- |
+| JPG | MozJPEG с фиксированным 4:4:4; подбор качества без предварительного дизеринга. |
+| PNG | Сохранение исходника, если он входит в лимит; затем OxiPNG без потерь или адаптивная палитра libimagequant. |
+| WebP | Подбор качества через Canvas с настроенным дизерингом. |
+| GIF | PNG в sRGB рендерятся в 2× и усредняются до нужного размера перед libimagequant. |
 
-При `*_DITHER_CANDIDATES=true` перебираются все три алгоритма и выбирается лучший результат. При `false` используется `DITHER_METHOD` напрямую (быстрее). Выбранный метод логируется в dev-режиме.
+GIF собирается внутри плагина без установки утилит и запуска сервера. Плагин сравнивает интенсивности Floyd–Steinberg 1,0 и 0,7 с общей и покадровыми палитрами. Вариант без дизеринга пробуется только если ни один не укладывается в лимит. Кодировщик работает с палитрой на 256 цветов при `speed=1`. Из вариантов в пределах лимита он выбирает тот, у которого меньше средняя ошибка RMS по каналам RGB с учётом цветовых полос на градиентах, искажений локального контраста на контурах и ровных участках, а также мерцания неподвижных областей, в том числе на стыке цикла. Если все варианты превышают лимит, плагин сначала пропускает неизменившиеся пиксели с помощью прозрачных областей кадра. Если этого недостаточно, он подбирает близкие последовательности цветов в словаре LZW, сверяя их с исходными пикселями. На этом этапе может появиться зерно. Все использованные цвета и размер палитры сохраняются. По возможности сохраняются только изменённые области. После сборки проверяются кадры, цикл и задержки (с точностью до 10 мс). Для лимитов 1 КБ = 1 000 байт. Если при исходном разрешении и тайминге уложиться в лимит не удалось, плагин покажет путь к GIF и не добавит его в ZIP и превью. Если ни один GIF не готов и других файлов нет, пустой архив не предлагается.
 
 #### Режим путей в ZIP
 
@@ -363,7 +372,7 @@ xxxx-yyy
 | `src/shared/lib/figma.ts`                       | Main thread                | `isSection`, `isFrame`, `fitSectionToChildren`, `resizeSectionOnly`, `setSectionFill`                 |
 | `src/app/index.tsx`                             | UI thread (iframe, Preact) | Точка входа — монтирует `Root`, содержит глобальные CSS-правила                                       |
 | `src/pages/export/ui/ExportPage.tsx`            | —                          | Вкладка «Экспорт» — screen-стейт, вызывает `useExport()`                                              |
-| `src/pages/organize/ui/OrganizePage.tsx`        | —                          | Компонент вкладки «Разместить»                                                                        |
+| `src/pages/organize/ui/OrganizePage.tsx`        | —                          | Компонент вкладки «Органайзер»                                                                        |
 | `src/widgets/resize-limits/ui/`                 | —                          | Экран лимитов по ресайзам (дерево/таблица) + компоненты                                               |
 | `src/widgets/platform-limits/ui/`               | —                          | Секция лимитов по площадкам + `FormatRow`, `PlatformRow`, `GifDelayRow`                               |
 | `src/widgets/section-tree/ui/`                  | —                          | Панель дерева секций (дерево/таблица) + компоненты узлов                                              |
@@ -372,7 +381,7 @@ xxxx-yyy
 | `src/features/place-sections/ui/components/`    | —                          | `SelectionIndicator`, `PlaceResultMessage`, `PathField`, `PathInput`                                  |
 | `src/entities/frame/model/`                     | —                          | Типы фреймов/дерева и утилиты фильтрации дерева                                                       |
 | `src/shared/ui/`                                | —                          | Общие компоненты: `TagBadge`, `NumInput`, `ProgressBar`, `TabBar`, `ResizeHandle`, `ComboboxDropdown`, `FlatTableHeader`, `FlatTableRow`, `SearchInput` |
-| `src/shared/config/strings.ts`                  | —                          | Централизованные строковые константы для всех пользовательских текстов интерфейса                     |
+| `src/shared/i18n/`                  | —                          | Каталоги переводов, шаблоны сообщений и формы множественного числа                     |
 | `src/shared/lib/`                               | —                          | Утилиты: сжатие, сборка GIF, HTML-превью, склонение, хелперы Figma                                    |
 | `src/shared/config/index.ts`                    | —                          | Центральный конфиг: размер окна, константы раскладки, параметры сжатия, `FORMATS`                     |
 | `src/shared/analytics/index.ts`                 | —                          | Аналитика PostHog                                                                                     |
@@ -395,7 +404,8 @@ xxxx-yyy
 | Пакет                     | Назначение                        |
 | ------------------------- | --------------------------------- |
 | `jszip`                   | Сборка ZIP в браузере             |
-| `modern-gif`              | Кодирование GIF в главном потоке  |
+| `libimagequant-wasm` / `omggif` | Квантование палитры и кодирование GIF без сети |
+| `modern-gif` | Независимый декодер GIF для тестов |
 | `preact`                  | UI-фреймворк                      |
 | `@create-figma-plugin/ui` | Компоненты в стиле Figma          |
 | `@figma/plugin-typings`   | TypeScript-типы Figma Plugin API  |

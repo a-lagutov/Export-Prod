@@ -1,13 +1,13 @@
+import type { GifDelayOverrides } from '../../../shared/ui/GifDelayField'
 import { Muted } from '@create-figma-plugin/ui'
-import { MSG_NOTHING_FOUND } from '../../../shared/config/strings'
+import { useI18n } from '../../../shared/i18n/useI18n'
 import { ResizeLimitsHeader } from './components/ResizeLimitsHeader'
 import { TreeNodeView } from './components/TreeNodeView'
 import { TableHeader } from './components/TableHeader'
 import { TableRow } from './components/TableRow'
-import { filterTree, filterFlatRows } from '../../../entities/frame/model/tree'
+import { filterTree, filterFlatRows, flattenToRows } from '../../../entities/frame/model/tree'
 import { useMemo } from 'preact/hooks'
 import type { TreeNode } from '../../../entities/frame/model/types'
-import type { FlatRow } from '../../../entities/frame/model/tree'
 
 /**
  * Sub-screen for viewing and editing per-frame size limits.
@@ -15,6 +15,7 @@ import type { FlatRow } from '../../../entities/frame/model/tree'
  * Search is applied to both views via the fixed header input.
  * @param root0
  * @param root0.tree
+ * @param root0.gifDelays Per-GIF delay overrides.
  * @param root0.frameSizes
  * @param root0.onFrameSizeChange
  * @param root0.search
@@ -26,6 +27,7 @@ import type { FlatRow } from '../../../entities/frame/model/tree'
 export function ResizeLimitsScreen({
   tree,
   frameSizes,
+  gifDelays,
   onFrameSizeChange,
   search,
   onSearch,
@@ -35,6 +37,7 @@ export function ResizeLimitsScreen({
 }: {
   tree: TreeNode[]
   frameSizes: Record<string, string>
+  gifDelays: GifDelayOverrides
   onFrameSizeChange: (key: string, val: string) => void
   search: string
   onSearch: (v: string) => void
@@ -42,35 +45,10 @@ export function ResizeLimitsScreen({
   setResizeLimitsView: (v: 'tree' | 'table') => void
   onBack: () => void
 }) {
+  const { strings } = useI18n()
+  const hasGif = tree.some((node) => node.name.toLowerCase() === 'gif')
   const filteredTree = useMemo(() => filterTree(tree, search), [tree, search])
-  const flatRows = useMemo(() => {
-    const rows: FlatRow[] = []
-    for (const fmt of tree) {
-      const formatTag = fmt.name.toLowerCase()
-      for (const ch of fmt.children ?? []) {
-        for (const pl of ch.children ?? []) {
-          for (const cr of pl.children ?? []) {
-            for (const fr of cr.children ?? []) {
-              if (fr.type === 'frame') {
-                const gifInfo =
-                  formatTag === 'gif' ? fr.size?.match(/\(\d+ frames?\)/)?.[0] : undefined
-                rows.push({
-                  key: `${fr.name}_${formatTag}`,
-                  formatTag,
-                  channel: ch.name,
-                  platform: pl.name,
-                  creative: cr.name,
-                  frameName: fr.name.replace(/\.[^.]+$/, ''),
-                  gifFrameInfo: gifInfo,
-                })
-              }
-            }
-          }
-        }
-      }
-    }
-    return rows
-  }, [tree])
+  const flatRows = useMemo(() => flattenToRows(tree), [tree])
   const filteredFlatRows = useMemo(() => filterFlatRows(flatRows, search), [flatRows, search])
 
   return (
@@ -109,30 +87,33 @@ export function ResizeLimitsScreen({
                 node={node}
                 formatTag=""
                 frameSizes={frameSizes}
+                gifDelays={gifDelays}
                 onFrameSizeChange={onFrameSizeChange}
                 defaultExpanded={true}
               />
             ))
           ) : (
             <div style={{ padding: 12, textAlign: 'center' }}>
-              <Muted>{MSG_NOTHING_FOUND}</Muted>
+              <Muted>{strings.limits.noResults}</Muted>
             </div>
           )
         ) : filteredFlatRows.length > 0 ? (
           <>
-            <TableHeader />
+            <TableHeader hasGif={hasGif} />
             {filteredFlatRows.map((row, i) => (
               <TableRow
                 key={i}
                 row={row}
+                hasGif={hasGif}
                 frameSizes={frameSizes}
+                gifDelays={gifDelays}
                 onFrameSizeChange={onFrameSizeChange}
               />
             ))}
           </>
         ) : (
           <div style={{ padding: 12, textAlign: 'center' }}>
-            <Muted>{MSG_NOTHING_FOUND}</Muted>
+            <Muted>{strings.limits.noResults}</Muted>
           </div>
         )}
       </div>

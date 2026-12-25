@@ -3,9 +3,10 @@
 Run from the repository root after `npm ci`:
 
 ```bash
-dev/check.sh          # Hook and sync tests, ESLint, Vitest and both plugin builds
+dev/check.sh          # Hook and sync tests, ESLint, UI reuse, Vitest and both plugin builds
 dev/check.sh --hooks  # Hook and sync tests only
 npm test              # Headless plugin tests
+npm run test:ui       # Required shared-search contract for both UI callers
 npm run test:coverage # Unit/DOM tests plus four 90% code coverage gates
 npm run test:watch    # Run Vitest in watch mode
 npm run build         # Write the importable plugin to dist/
@@ -30,6 +31,24 @@ production Preact interface and exercise both tabs. Coverage includes every
 TypeScript and TSX file in `src`. Statements, branches, functions and lines
 each have a 90% minimum. The HTML report is at
 `.local/coverage/index.html`.
+
+## UI checks
+
+Follow [UI reuse and verification](ui-quality.md) for UI changes.
+
+- **Reuse:** `npm run test:ui` runs the [shared search contract](../tests/unit/ui/search-reuse.test.ts)
+  on Export → Resizes and Organizer → Sections. It checks component identity,
+  one rendered search per screen, and propagation of the typed query. The
+  command targets this suite explicitly so Vitest fails if it disappears.
+- **UX:** `npm run test:coverage` runs the DOM flows for Export (scan, limits,
+  search and export), Organizer (search, selection and placement), and Settings
+  (appearance, locale and section mode). Use the Desktop suite for native APIs.
+- **Layout:** the plugin has a fixed 500 px width; mobile breakpoints do not
+  apply. Check changed screens in Figma at the default 450 px and minimum 200 px
+  heights. Verify spacing, alignment, consistent control sizes, usable vertical
+  scrolling and no horizontal overflow. The CDP `--extras` run below compares
+  the Export screen against light and dark baselines; inspect other changed
+  screens in Figma rather than treating DOM tests as visual proof.
 
 ## UI tests in Figma Desktop
 
@@ -109,7 +128,9 @@ not match.
 
 The [CI workflow](../.github/workflows/ci.yml) validates branch name, title
 and source commits for pull requests. It runs `dev/check.sh` with Node.js
-24 for pull requests and pushes to the default branch. CI enforces code
-coverage and compiles the UI-test plugin. Figma Desktop executes its
-scenarios separately. The release
-workflow handles version tags.
+24 for pull requests and pushes to the default branch. The `checks` job
+runs the required reuse suite, DOM flows and coverage thresholds, and
+compiles the UI-test plugin. Figma Desktop runs separately; compiling the
+test plugin does not run its scenarios. The repository owner can require
+the `checks` status in GitHub branch protection. The release workflow
+handles version tags.

@@ -2,7 +2,7 @@
 
 Read the [README](README.md), [contributing guide](CONTRIBUTING.md) and [project rules](docs/project-rules.md). Check for additional instructions near the files you will change. Use the project's documented commands and conventions.
 
-Use the [plugin implementation notes](CLAUDE.md) for details on the Figma threads, UI behavior, environment variables and releases.
+See the [architecture guide](docs/architecture.md) for the Figma threads, UI and release workflow.
 
 ## Honey and ECC
 
@@ -10,7 +10,9 @@ At session start run `python3 dev/ecc-sync.py --auto` from the repository root. 
 
 Apply [Honey](.agents/skills/honey/SKILL.md) by default. Honor the user's choice of intensity or request to turn Honey off. Keep normal project English in persistent artifacts and follow the project's documentation, safety, and delegation rules. The bundled Markdown supports mode changes within the conversation. Use Honey's persistence hooks only when the corresponding native plugin is installed. Treat optional Honey tools and agents as opt-in. Follow the [commit rules](CONTRIBUTING.md#commits) for commit messages. Review correctness and regressions first. Use [Honey Review](.agents/skills/honey-review/SKILL.md) for a focused pass on unnecessary code and prose.
 
-Use the Everything Claude Code (ECC) [TDD workflow](.agents/skills/tdd-workflow/SKILL.md) for behavior changes and its [verification loop](.agents/skills/verification-loop/SKILL.md) before delivery. These are local Markdown instructions that any agent can follow directly.
+Use the Everything Claude Code (ECC) [TDD workflow](.agents/skills/tdd-workflow/SKILL.md) for behavior changes, the [migration skill](.agents/skills/migration/SKILL.md) for compatibility-sensitive transitions, and the [verification loop](.agents/skills/verification-loop/SKILL.md) before delivery. These are local Markdown instructions that any agent can follow directly.
+
+Use [Creative banner delivery](.agents/skills/creative-banner-delivery/SKILL.md) for banner exports and GIF compression. The plugin embeds the quantizer and GIF encoder; do not require a separate service.
 
 ## Subagent delegation
 
@@ -24,6 +26,10 @@ Use the Everything Claude Code (ECC) [TDD workflow](.agents/skills/tdd-workflow/
 Inspect the working tree, implementation, tests and dependencies. Reuse an existing solution when it meets the requirement. Preserve unrelated changes.
 
 In a Git repository, check `git status --short --branch`, `git branch --show-current` and the commits since the intended base. Stay on the current branch when continuing the same task. For a separate task, propose a branch name and its base in one line. Obtain the owner's agreement before creating a branch, switching a dirty worktree or making a local commit. In a directory without Git, edit the requested files and initialize a repository only when the task calls for it.
+
+## UI: reuse before redesign
+
+For UI work, follow [UI quality checks](docs/ui-quality.md). Before editing, identify the existing component, a real caller, the applicable tokens, and the props or variants you will use. Reuse the public component when only its inputs differ; extend it compatibly if needed. Do not copy its markup or styles into a page. Use `frontend-design` only for decisions not covered by the project's components, tokens, or approved designs. Do not mark changed UI as verified without running the applicable checks; report any checks you could not run.
 
 ## Implement and verify
 

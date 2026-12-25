@@ -1,0 +1,12 @@
+.hover-tooltip {
+  position: fixed;
+  z-index: 20;
+  padding: var(--space-4) var(--space-8);
+  border-radius: var(--border-radius-4);
+  border: 1px solid var(--figma-color-border);
+  background: var(--figma-color-bg-secondary);
+  color: var(--figma-color-text);
+  max-width: calc(100vw - 8px);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}

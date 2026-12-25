@@ -1,4 +1,4 @@
-import { LABEL_FORMAT, LABEL_CHANNEL, LABEL_PLATFORM, LABEL_CREATIVE } from '../config/strings'
+import { useI18n } from '../i18n/useI18n'
 
 /**
  * Shared sticky column header for flat table views.
@@ -14,6 +14,7 @@ export function FlatTableHeader({
   lastCell?: React.ReactNode
   extraCell?: React.ReactNode
 }) {
+  const { strings } = useI18n()
   return (
     <div
       style={{
@@ -36,7 +37,7 @@ export function FlatTableHeader({
           flexShrink: 0,
         }}
       >
-        {LABEL_FORMAT}
+        {strings.fields.format}
       </span>
       <span
         style={{
@@ -49,7 +50,7 @@ export function FlatTableHeader({
           whiteSpace: 'nowrap',
         }}
       >
-        {LABEL_CHANNEL}
+        {strings.fields.channel}
       </span>
       <span
         style={{
@@ -62,7 +63,7 @@ export function FlatTableHeader({
           whiteSpace: 'nowrap',
         }}
       >
-        {LABEL_PLATFORM}
+        {strings.fields.platform}
       </span>
       <span
         style={{
@@ -75,7 +76,7 @@ export function FlatTableHeader({
           whiteSpace: 'nowrap',
         }}
       >
-        {LABEL_CREATIVE}
+        {strings.fields.creative}
       </span>
       {extraCell}
       {lastCell !== undefined ? lastCell : <span style={{ width: 18 }} />}

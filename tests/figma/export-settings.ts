@@ -29,6 +29,8 @@ interface ExportSettingsDriver<Image extends ImageFile> {
     timeout?: number,
   ): Promise<Result>
   enabledButton(label: string | RegExp): HTMLButtonElement | undefined
+  exportCheckbox(label: string): HTMLInputElement | undefined
+  selectExportPlatforms(labels?: readonly string[]): Promise<void>
   typeText(input: HTMLInputElement, value: string): void
   captureDownload(button: HTMLButtonElement, expectedName: string): Blob
   verifyZip(blob: Blob, images: readonly Image[]): Promise<void>
@@ -48,23 +50,13 @@ export async function verifyExportSettings<Image extends ImageFile>(
     findVisible,
     waitFor,
     enabledButton,
+    exportCheckbox,
+    selectExportPlatforms,
     typeText,
     captureDownload,
     verifyZip,
     expectedImages,
   } = driver
-
-  /** Clears the completed archive and waits for the next export to become available. */
-  async function clearExport(expectedLabel = 'Экспорт · 5 файлов'): Promise<void> {
-    const clear = await waitFor('очистку результата', () => findVisible('span', 'Очистить экспорт'))
-    clear.click()
-    await waitFor('готовность к новому экспорту', () => enabledButton(expectedLabel))
-  }
-
-  /** Finds a platform export button by its visible tooltip. */
-  function platformButton(format: string): HTMLButtonElement | undefined {
-    return findVisible<HTMLButtonElement>(`button[title="Экспортировать ${format} / Web"]`)
-  }
 
   /** Lets the controlled value render before focus leaves the input. */
   async function edit(input: HTMLInputElement, value: string): Promise<void> {
@@ -95,18 +87,22 @@ export async function verifyExportSettings<Image extends ImageFile>(
     await waitFor('основной экран экспорта', () => enabledButton('Экспорт · 5 файлов'))
   }
 
+  driver.assert(
+    exportCheckbox('JPG / Digital / Web')?.checked && exportCheckbox('PNG / Digital / Web')?.checked === false,
+    'После экспорта выбор площадок должен сохраняться',
+  )
   if (!(await driver.setAlternatePlatform(true)).ok) {
     throw new Error('Не удалось создать второй JPG на другой площадке')
   }
-  await clearExport('Экспорт · 6 файлов')
-  await waitFor('вторую площадку JPG', () =>
-    findVisible('button[title="Экспортировать JPG / Partner"]'),
+  await waitFor('вторую площадку JPG', () => exportCheckbox('JPG / Digital / Partner'))
+  await selectExportPlatforms(['JPG / Digital / Web'])
+  const jpgPlatformExport = await waitFor('кнопку «Экспорт · 1 файл»', () =>
+    enabledButton('Экспорт · 1 файл'),
   )
-  const jpgPlatform = await waitFor('экспорт JPG / Web', () => platformButton('JPG'))
-  jpgPlatform.click()
+  jpgPlatformExport.click()
   const jpgDownload = await waitFor(
     'ZIP выбранной площадки',
-    () => enabledButton(/^Скачать ZIP Web · [\d.]+ МБ · 1 файл$/),
+    () => enabledButton(/^Скачать ZIP Web · [\d.]+ КБ · 1 файл$/),
     EXPORT_TIMEOUT_MS,
   )
   await verifyZip(
@@ -118,28 +114,30 @@ export async function verifyExportSettings<Image extends ImageFile>(
   if (!(await driver.setAlternatePlatform(false)).ok) {
     throw new Error('Не удалось убрать тестовую площадку Partner')
   }
-  await clearExport()
+  await waitFor('удаление площадки Partner', () => !exportCheckbox('JPG / Digital / Partner'))
+  await selectExportPlatforms()
+  await waitFor('кнопку «Экспорт · 5 файлов»', () => enabledButton('Экспорт · 5 файлов'))
   /** Finds the current field because leaving the main screen unmounts the row. */
   function findPlatformLimit(): HTMLInputElement | undefined {
     return (
-      platformButton('JPG')
+      exportCheckbox('JPG / Digital / Web')
         ?.closest('.limit-row')
         ?.querySelector<HTMLInputElement>(NUMERIC_FIELD) ?? undefined
     )
   }
 
   const platformLimit = await waitFor('лимит JPG / Web', findPlatformLimit)
-  await edit(platformLimit, '1.2')
-  await edit(await openJpgResize(), '0.8')
+  await edit(platformLimit, '1200')
+  await edit(await openJpgResize(), '800')
   await closeResizes()
   const frameLimit = await openJpgResize()
-  await waitFor('сохранённый лимит ресайза', () => frameLimit.value === '0.8')
+  await waitFor('сохранённый лимит ресайза', () => frameLimit.value === '800')
   await edit(frameLimit, '-1')
   await waitFor('сброс отрицательного лимита', () => frameLimit.value === '')
   await closeResizes()
   const savedPlatformLimit = await waitFor('сохранённый лимит JPG / Web', () => {
     const field = findPlatformLimit()
-    return field?.value === '1.2' ? field : undefined
+    return field?.value === '1200' ? field : undefined
   })
   await edit(savedPlatformLimit, '')
   driver.pass('edit-size-limits')
@@ -147,22 +145,26 @@ export async function verifyExportSettings<Image extends ImageFile>(
   const gifDelay = await waitFor(
     'поле «Задержка GIF»',
     () =>
-      findVisible('div', 'Задержка GIF')
+      exportCheckbox('GIF')
         ?.closest('.limit-row')
+        ?.querySelector('.gif-delay-field')
         ?.querySelector<HTMLInputElement>(NUMERIC_FIELD) ?? undefined,
   )
   await edit(gifDelay, '0.7')
-  const gifPlatform = await waitFor('экспорт GIF / Web', () => platformButton('GIF'))
-  gifPlatform.click()
+  await selectExportPlatforms(['GIF / Digital / Web'])
+  const gifExport = await waitFor('кнопку «Экспорт · 1 файл»', () =>
+    enabledButton('Экспорт · 1 файл'),
+  )
+  gifExport.click()
   const gifDownload = await waitFor(
     'ZIP с GIF',
-    () => enabledButton(/^Скачать ZIP Web · [\d.]+ МБ · 1 файл$/),
+    () => enabledButton(/^Скачать ZIP GIF · [\d.]+ КБ · 1 файл$/),
     EXPORT_TIMEOUT_MS,
   )
   const gifImages = expectedImages.filter(({ format }) => format === 'gif')
   const gifImage = gifImages[0]
   if (!gifImage) throw new Error('В тестовых данных нет GIF')
-  const blob = captureDownload(gifDownload, 'export-prod-gif-web.zip')
+  const blob = captureDownload(gifDownload, 'export-prod-gif.zip')
   await verifyZip(blob, gifImages)
   const archive = await JSZip.loadAsync(await blob.arrayBuffer())
   const bytes = await archive.file(gifImage.path)?.async('arraybuffer')
@@ -170,5 +172,6 @@ export async function verifyExportSettings<Image extends ImageFile>(
   if (!decodeFrames(bytes).every(({ delay }) => delay === 700)) {
     throw new Error('Задержка каждого кадра GIF должна быть 700 мс')
   }
+  await selectExportPlatforms()
   driver.pass('configure-gif-delay')
 }

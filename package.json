@@ -11,6 +11,7 @@
     "prepare": "husky",
     "log-server": "node scripts/log-server.js",
     "test": "vitest run",
+    "test:ui": "vitest run tests/unit/ui/search-reuse.test.ts",
     "test:coverage": "vitest run --coverage",
     "test:figma": "node scripts/build.js --figma-ui-tests",
     "test:figma:desktop": "node scripts/test-figma-desktop.mjs",

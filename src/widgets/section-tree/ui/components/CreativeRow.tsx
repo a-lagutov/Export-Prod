@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks'
-import { BTN_ADD_FRAMES_TITLE, MSG_SELECT_FRAMES } from '../../../../shared/config/strings'
+import { useI18n } from '../../../../shared/i18n/useI18n'
 
 /**
  * Row for a creative section entry in the section tree.
@@ -19,6 +19,7 @@ export function CreativeRow({
   onAdd: () => void
   enabled: boolean
 }) {
+  const { strings } = useI18n()
   const [hovered, setHovered] = useState(false)
   return (
     <div
@@ -48,7 +49,8 @@ export function CreativeRow({
           e.stopPropagation()
           if (enabled) onAdd()
         }}
-        title={enabled ? BTN_ADD_FRAMES_TITLE : MSG_SELECT_FRAMES}
+        aria-label={enabled ? strings.organize.addSelectedFrames : strings.organize.selectFrames}
+        data-tooltip={enabled ? strings.organize.addSelectedFrames : strings.organize.selectFrames}
         style={{
           width: 18,
           height: 18,

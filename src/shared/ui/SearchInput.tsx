@@ -1,7 +1,5 @@
 import { SearchTextbox } from '@create-figma-plugin/ui'
-import { SEARCH_PLACEHOLDER } from '../config/strings'
-
-export { SEARCH_PLACEHOLDER }
+import { useI18n } from '../i18n/useI18n'
 
 /**
  * Shared search input wrapper around Figma UI `SearchTextbox`.
@@ -17,10 +15,11 @@ export function SearchInput({
   value: string
   onValueInput: (v: string) => void
 }) {
+  const { strings } = useI18n()
   return (
     <SearchTextbox
       clearOnEscapeKeyDown
-      placeholder={SEARCH_PLACEHOLDER}
+      placeholder={strings.fields.search}
       value={value}
       onValueInput={onValueInput}
     />

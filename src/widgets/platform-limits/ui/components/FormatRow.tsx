@@ -1,70 +1,76 @@
-import { useRef } from 'preact/hooks'
+import { Checkbox } from '@create-figma-plugin/ui'
+import { MIXED_BOOLEAN } from '@create-figma-plugin/utilities'
 import { TagBadge } from '../../../../shared/ui/TagBadge'
 import { NumInput } from '../../../../shared/ui/NumInput'
-import { tooltipExportFormat, SUFFIX_MB } from '../../../../shared/config/strings'
+import { useI18n } from '../../../../shared/i18n/useI18n'
+import { GifDelayField } from '../../../../shared/ui/GifDelayField'
 
 /**
- * Row for setting the default size limit for all platforms within a given format.
- * Contains a format-only export button, a `TagBadge`, and a numeric limit input.
- * Clicking anywhere on the row focuses the input.
- * @param root0
- * @param root0.format
- * @param root0.value
- * @param root0.onChange
- * @param root0.isExporting
- * @param root0.onExport
+ * Format selection and the default size limit for its platforms.
+ * @param root0 Component properties.
+ * @param root0.format Format name.
+ * @param root0.value Default size limit.
+ * @param root0.onChange Updates the default size limit.
+ * @param root0.selectionDisabled Whether format selection is disabled.
+ * @param root0.selected Whether all, none, or some platforms are selected.
+ * @param root0.gifDelay Optional GIF frame delay control.
+ * @param root0.gifDelay.value
+ * @param root0.gifDelay.onChange
+ * @param root0.onSelectionChange Selects or deselects every platform in the format.
+ * @returns Format checkbox and limit input.
  */
 export function FormatRow({
   format,
   value,
   onChange,
-  isExporting,
-  onExport,
+  selectionDisabled,
+  selected,
+  gifDelay,
+  onSelectionChange,
 }: {
   format: string
   value: string
-  onChange: (v: string) => void
-  isExporting: boolean
-  onExport: () => void
+  onChange: (value: string) => void
+  selectionDisabled: boolean
+  selected: boolean | typeof MIXED_BOOLEAN
+  gifDelay?: { value: string; onChange: (value: string) => void }
+  onSelectionChange: (selected: boolean) => void
 }) {
-  const containerRef = useRef<HTMLDivElement>(null)
+  const { strings } = useI18n()
   return (
     <div
       class="limit-row"
+      onClick={(event) => {
+        if (!selectionDisabled && event.target === event.currentTarget) {
+          onSelectionChange(selected !== true)
+        }
+      }}
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: 6,
-        marginBottom: 4,
+        justifyContent: 'space-between',
+        gap: 12,
         padding: '2px 4px',
-        cursor: 'default',
+        cursor: selectionDisabled ? undefined : 'pointer',
       }}
-      onClick={() => containerRef.current?.querySelector('input')?.focus()}
     >
-      <button
-        class="btn-icon"
-        onClick={(e) => {
-          e.stopPropagation()
-          if (!isExporting) onExport()
-        }}
-        disabled={isExporting}
-        title={tooltipExportFormat(format.toUpperCase())}
-        style={{
-          padding: '2px 8px',
-          fontSize: 10,
-          border: '1px solid var(--figma-color-border)',
-          borderRadius: 4,
-          background: 'var(--figma-color-bg-secondary)',
-          color: isExporting ? 'var(--figma-color-text-disabled)' : 'var(--figma-color-text)',
-          cursor: isExporting ? 'default' : 'pointer',
-          flexShrink: 0,
-        }}
+      <Checkbox
+        aria-label={format.toUpperCase()}
+        value={selected}
+        disabled={selectionDisabled}
+        onValueChange={onSelectionChange}
       >
-        ↓
-      </button>
-      <TagBadge format={format} />
-      <div style={{ flex: 1 }} />
-      <NumInput value={value} onChange={onChange} suffix={SUFFIX_MB} containerRef={containerRef} />
+        <TagBadge format={format} />
+      </Checkbox>
+      <div class="format-limit-fields">
+        {gifDelay && <GifDelayField {...gifDelay} />}
+        <NumInput
+          value={value}
+          onChange={onChange}
+          suffix={strings.limits.kilobytes}
+          label={strings.limits.sizeLimit}
+        />
+      </div>
     </div>
   )
 }

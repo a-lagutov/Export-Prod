@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks'
-import { Textbox } from '@create-figma-plugin/ui'
+import { IconChevronDown16, Textbox } from '@create-figma-plugin/ui'
 import { ComboboxDropdown } from '../../../../shared/ui/ComboboxDropdown'
 
 /**
@@ -54,12 +54,14 @@ export function PathField({
       </span>
       <div class="path-field-input" style={{ flex: 1, position: 'relative' }}>
         <Textbox
+          aria-label={label}
           value={value}
           placeholder={placeholder}
           onValueInput={onChange}
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
         />
+        {options.length > 0 && <IconChevronDown16 aria-hidden="true" />}
         {open && visibleOptions.length > 0 && (
           <ComboboxDropdown
             options={visibleOptions}
