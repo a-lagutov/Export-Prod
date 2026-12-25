@@ -1,3 +1,4 @@
+import type { GifDelayOverrides } from '../../../../shared/ui/GifDelayField'
 import { useState } from 'preact/hooks'
 import { TagBadge } from '../../../../shared/ui/TagBadge'
 import { countFrames } from '../../../../entities/frame/model/tree'
@@ -8,6 +9,8 @@ interface TreeNodeViewProps {
   node: TreeNode
   formatTag: string
   frameSizes: Record<string, string>
+  gifDelays: GifDelayOverrides
+  parentPath?: string
   onFrameSizeChange: (key: string, value: string) => void
   depth?: number
   defaultExpanded?: boolean
@@ -22,6 +25,8 @@ interface TreeNodeViewProps {
  * @param root0.formatTag
  * @param root0.frameSizes
  * @param root0.onFrameSizeChange
+ * @param root0.gifDelays GIF delay overrides.
+ * @param root0.parentPath Ancestor path in the archive.
  * @param root0.depth
  * @param root0.defaultExpanded
  */
@@ -29,12 +34,15 @@ export function TreeNodeView({
   node,
   formatTag,
   frameSizes,
+  gifDelays,
+  parentPath = '',
   onFrameSizeChange,
   depth = 0,
   defaultExpanded = true,
 }: TreeNodeViewProps) {
   const [collapsed, setCollapsed] = useState(!defaultExpanded)
   const [hovered, setHovered] = useState(false)
+  const path = parentPath ? `${parentPath}/${node.name}` : node.name
   const currentFormat = node.type === 'format' ? node.name.toLowerCase() : formatTag
 
   if (node.type === 'frame') {
@@ -44,6 +52,14 @@ export function TreeNodeView({
         formatTag={formatTag}
         frameSizes={frameSizes}
         onFrameSizeChange={onFrameSizeChange}
+        gifDelay={
+          formatTag === 'gif'
+            ? {
+                value: gifDelays.values[path] ?? '',
+                onChange: (value) => gifDelays.onChange(path, value),
+              }
+            : undefined
+        }
       />
     )
   }
@@ -109,6 +125,8 @@ export function TreeNodeView({
               node={child}
               formatTag={currentFormat}
               frameSizes={frameSizes}
+              gifDelays={gifDelays}
+              parentPath={path}
               onFrameSizeChange={onFrameSizeChange}
               depth={depth + 1}
               defaultExpanded={defaultExpanded}

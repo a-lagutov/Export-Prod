@@ -1,5 +1,4 @@
-import { declension } from '../../../../shared/lib/declension'
-import { LABEL_RESIZES, DECLENSION_FILE } from '../../../../shared/config/strings'
+import { useI18n } from '../../../../shared/i18n/useI18n'
 
 /**
  * Navigation button on the main export screen that opens the `Resizes` sub-screen.
@@ -34,6 +33,7 @@ export function ResizeLimitsButton({
   onMouseDown: () => void
   onMouseUp: () => void
 }) {
+  const { strings, plurals } = useI18n()
   return (
     <button
       onClick={onClick}
@@ -53,16 +53,16 @@ export function ResizeLimitsButton({
           ? 'var(--figma-color-bg-selected)'
           : hovered
             ? 'var(--figma-color-bg-tertiary)'
-            : 'var(--figma-color-bg-secondary)',
+            : 'transparent',
         color: 'var(--figma-color-text)',
         fontSize: 12,
         cursor: 'pointer',
         marginBottom: 0,
       }}
     >
-      <span style={{ fontWeight: 600 }}>{LABEL_RESIZES}</span>
+      <span style={{ fontWeight: 600 }}>{strings.limits.resizes}</span>
       <span style={{ color: 'var(--figma-color-text-tertiary)', fontSize: 11 }}>
-        {count} {declension(count, ...DECLENSION_FILE)} ›
+        {plurals.files(count)} ›
       </span>
     </button>
   )

@@ -1,71 +1,148 @@
-import { Fragment } from 'preact'
-import { VerticalSpace, Text } from '@create-figma-plugin/ui'
-import { LABEL_PLATFORM_LIMITS } from '../../../shared/config/strings'
+import { MIXED_BOOLEAN } from '@create-figma-plugin/utilities'
+import type { GifDelayOverrides } from '../../../shared/ui/GifDelayField'
+import { useI18n } from '../../../shared/i18n/useI18n'
+import {
+  channelLimitKey,
+  exportTargetKey,
+  type ExportTarget,
+} from '../../../entities/frame/model/types'
 import { FormatRow } from './components/FormatRow'
 import { PlatformRow } from './components/PlatformRow'
+import './platform-limits.css'
 
 /**
- * Section displaying per-format and per-platform size limits on the main export screen.
- * Renders a `FormatRow` for each format followed by `PlatformRow` entries for its platforms.
- * Each row has an export button to trigger a filtered export for that format/platform.
- * @param root0
- * @param root0.formatPlatforms
- * @param root0.platformSizes
- * @param root0.isExporting
- * @param root0.onChange
- * @param root0.onExport
+ * Returns the aggregate checkbox state for a branch.
+ * @param keys
+ * @param excluded
+ */
+function branchSelection(keys: string[], excluded: ReadonlySet<string>) {
+  const count = keys.filter((key) => !excluded.has(key)).length
+  return count > 0 && (count === keys.length || MIXED_BOOLEAN)
+}
+
+/**
+ * Section displaying per-format, per-channel and per-platform size limits on the main export screen.
+ * Renders a `FormatRow` for each format followed by channels and their platforms.
+ * The format checkbox reflects the selection of its platform rows.
+ * @param root0 Component properties.
+ * @param root0.formatChannels Formats with their channels and platforms.
+ * @param root0.platformSizes Size limits keyed by format, channel or platform.
+ * @param root0.gifDelay Frame delay in seconds.
+ * @param root0.gifDelays Delay overrides for GIF channels and platforms.
+ * @param root0.onGifDelayChange Updates the frame delay.
+ * @param root0.isExporting Whether to disable selection during export.
+ * @param root0.onChange Updates a size limit.
+ * @param root0.excludedTargets Platform keys unchecked for export.
+ * @param root0.onSelectionChange Applies a selection to one or more platform keys.
+ * @returns Grouped platform limit controls.
  */
 export function PlatformLimitsSection({
-  formatPlatforms,
+  formatChannels,
   platformSizes,
+  gifDelay,
+  gifDelays,
+  onGifDelayChange,
   isExporting,
   onChange,
-  onExport,
+  excludedTargets,
+  onSelectionChange,
 }: {
-  formatPlatforms: { format: string; platforms: string[] }[]
+  formatChannels: {
+    format: ExportTarget['format']
+    channels: { name: string; platforms: string[] }[]
+  }[]
   platformSizes: Record<string, string>
+  gifDelay: string
+  gifDelays: GifDelayOverrides
+  onGifDelayChange: (value: string) => void
   isExporting: boolean
-  onChange: (key: string, v: string) => void
-  onExport: (filter: { format?: string; platform?: string }) => void
+  onChange: (key: string, value: string) => void
+  excludedTargets: ReadonlySet<string>
+  onSelectionChange: (keys: string[], selected: boolean) => void
 }) {
+  const { strings } = useI18n()
   return (
-    <Fragment>
-      <VerticalSpace space="small" />
-      <Text>
-        <strong>{LABEL_PLATFORM_LIMITS}</strong>
-      </Text>
-      <VerticalSpace space="small" />
-      <div
-        style={{
-          border: '1px solid var(--figma-color-border)',
-          borderRadius: 6,
-          padding: 8,
-        }}
-      >
-        {formatPlatforms.map(({ format, platforms }) => (
-          <Fragment key={format}>
+    <section
+      aria-label={strings.limits.platformLimits}
+      style={{ marginBlockStart: 'var(--space-8)', padding: 8 }}
+    >
+      {formatChannels.map(({ format, channels }) => {
+        const label = format.toUpperCase()
+        const branches = channels.map(({ name, platforms }) => ({
+          name,
+          key: channelLimitKey(format, name),
+          platforms: platforms.map((platformName) => ({
+            name: platformName,
+            key: exportTargetKey({ format, channelName: name, platformName }),
+          })),
+        }))
+        const formatKeys = branches.flatMap(({ platforms }) => platforms.map(({ key }) => key))
+        return (
+          <div class="platform-limit-group" key={format}>
             <FormatRow
               format={format}
               value={platformSizes[format] ?? ''}
-              onChange={(v) => onChange(format, v)}
-              isExporting={isExporting}
-              onExport={() => onExport({ format })}
+              onChange={(value) => onChange(format, value)}
+              selectionDisabled={isExporting}
+              selected={branchSelection(formatKeys, excludedTargets)}
+              gifDelay={
+                format === 'gif' ? { value: gifDelay, onChange: onGifDelayChange } : undefined
+              }
+              onSelectionChange={(checked) => onSelectionChange(formatKeys, checked)}
             />
-            {platforms.map((name) => (
-              <PlatformRow
-                key={name}
-                name={name}
-                format={format}
-                value={platformSizes[`${format}/${name}`] ?? ''}
-                onChange={(v) => onChange(`${format}/${name}`, v)}
-                isExporting={isExporting}
-                onExport={() => onExport({ format, platform: name })}
-              />
-            ))}
-            <VerticalSpace space="extraSmall" />
-          </Fragment>
-        ))}
-      </div>
-    </Fragment>
+            <ul class="platform-limit-branches" aria-label={label}>
+              {branches.map(({ name, key, platforms }) => {
+                const channelLabel = `${label} / ${name}`
+                const keys = platforms.map((platform) => platform.key)
+                return (
+                  <li class="platform-limit-channel" key={key}>
+                    <PlatformRow
+                      name={name}
+                      label={channelLabel}
+                      value={platformSizes[key] ?? ''}
+                      gifDelay={
+                        format === 'gif'
+                          ? {
+                              value: gifDelays.values[key] ?? '',
+                              onChange: (value) => gifDelays.onChange(key, value),
+                            }
+                          : undefined
+                      }
+                      onChange={(value) => onChange(key, value)}
+                      selectionDisabled={isExporting}
+                      selected={branchSelection(keys, excludedTargets)}
+                      onSelectionChange={(checked) => onSelectionChange(keys, checked)}
+                    />
+                    <ul class="platform-limit-branches" aria-label={channelLabel}>
+                      {platforms.map(({ name, key }) => (
+                        <li key={key}>
+                          <PlatformRow
+                            name={name}
+                            label={`${channelLabel} / ${name}`}
+                            value={platformSizes[key] ?? ''}
+                            gifDelay={
+                              format === 'gif'
+                                ? {
+                                    value: gifDelays.values[key] ?? '',
+                                    onChange: (value) => gifDelays.onChange(key, value),
+                                  }
+                                : undefined
+                            }
+                            onChange={(value) => onChange(key, value)}
+                            selectionDisabled={isExporting}
+                            selected={!excludedTargets.has(key)}
+                            onSelectionChange={(checked) => onSelectionChange([key], checked)}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )
+      })}
+    </section>
   )
 }

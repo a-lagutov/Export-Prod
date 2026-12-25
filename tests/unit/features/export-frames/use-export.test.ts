@@ -149,9 +149,9 @@ describe('export UI message flow', () => {
     expect(state.phase).toBe('empty')
     await ready()
     expect(state.phase).toBe('ready')
-    expect(state.formatPlatforms).toEqual([
-      { format: 'jpg', platforms: ['Web'] },
-      { format: 'gif', platforms: ['Partner Site'] },
+    expect(state.formatChannels).toEqual([
+      { format: 'jpg', channels: [{ name: 'Channel', platforms: ['Web'] }] },
+      { format: 'gif', channels: [{ name: 'Channel', platforms: ['Partner Site'] }] },
     ])
     expect(state.hasGif).toBe(true)
     expect(transport.track.mock.calls.filter(([event]) => event === 'plugin_opened')).toEqual([
@@ -167,9 +167,9 @@ describe('export UI message flow', () => {
   })
 
   it.each([
-    ['frame', { jpg: '0.3', 'jpg/Web': '0.2' }, { '20x10.jpg_jpg': '0.1' }, 102400],
-    ['platform', { jpg: '0.3', 'jpg/Web': '0.2' }, { '20x10.jpg_jpg': '-1' }, 204800],
-    ['format', { jpg: '0.3', 'jpg/Web': '0' }, {}, 307200],
+    ['frame', { jpg: '300', 'jpg/Web': '200' }, { '20x10.jpg_jpg': '100' }, 100000],
+    ['platform', { jpg: '300', 'jpg/Web': '200' }, { '20x10.jpg_jpg': '-1' }, 200000],
+    ['format', { jpg: '300', 'jpg/Web': '0' }, {}, 300000],
     ['none', { jpg: '0' }, {}, null],
   ] as const)(
     'uses the %s size limit for the real archive pipeline',
@@ -219,6 +219,24 @@ describe('export UI message flow', () => {
     },
   )
 
+  it('keeps only successful exports in a mixed ZIP and preview when a GIF cannot fit', async () => {
+    await ready()
+    act(() => state.setFrameSizes({ '20x10.gif_gif': '1' }))
+    act(() => state.handleExport())
+    await receive('frame-data', RASTER)
+    transport.assemble.mockRejectedValueOnce(new RangeError('GIF cannot fit the 1000 byte cap'))
+    await receive('gif-data', ANIMATION)
+    expect(transport.assemble).toHaveBeenCalledWith(ANIMATION.frames, 20, 10, 3000, 1000)
+    await receive('export-complete')
+    await vi.waitFor(() => expect(state.phase).toBe('done'))
+    expect(state.exportedCount).toBe(1)
+    expect(state.gifFailures).toEqual([{ path: GIF.path, overLimit: true }])
+    const zip = await JSZip.loadAsync(await readBlob(state.zipBlob!))
+    expect(zip.file(/\.gif$/)).toHaveLength(0)
+    expect(zip.file(/\.jpg$/)).toHaveLength(1)
+    expect(await zip.file('preview.html')?.async('text')).not.toContain('20x10.gif')
+  })
+
   it('uses the configured GIF delay, defaults invalid input, and resumes after encoder failures', async () => {
     await ready()
     act(() => {
@@ -262,4 +280,34 @@ describe('export UI message flow', () => {
     )
     expect(transport.emit.mock.calls.some(([event]) => event === 'request-frame')).toBe(false)
   })
+
+  it.each([
+    ['frame-data', RASTER, transport.convert],
+    ['gif-data', ANIMATION, transport.assemble],
+  ] as const)(
+    'discards an old %s conversion after starting a new export',
+    async (event, payload, encode) => {
+      await ready()
+      act(() => state.handleExport())
+      let finishEncoding!: (bytes: Uint8Array) => void
+      const pending = new Promise<Uint8Array>((resolve) => {
+        finishEncoding = resolve
+      })
+      encode.mockReturnValueOnce(pending)
+      const conversion = transport.listeners.get(event)!(payload)
+
+      act(() => state.handleCancel())
+      await ready()
+      act(() => state.handleExport())
+      await act(async () => {
+        finishEncoding(new Uint8Array([5]))
+        await conversion
+      })
+      expect(transport.emit).not.toHaveBeenCalledWith('request-frame', { index: 1 })
+
+      await receive('export-complete')
+      await vi.waitFor(() => expect(state.phase).toBe('done'))
+      expect(state.exportedCount).toBe(0)
+    },
+  )
 })

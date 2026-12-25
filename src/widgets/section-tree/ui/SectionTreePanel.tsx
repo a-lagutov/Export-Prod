@@ -1,8 +1,8 @@
 import { Fragment } from 'preact'
 import { useState, useMemo } from 'preact/hooks'
-import { SegmentedControl, Text, VerticalSpace, IconWarning16 } from '@create-figma-plugin/ui'
+import { SegmentedControl, Text, VerticalSpace } from '@create-figma-plugin/ui'
 import { SearchInput } from '../../../shared/ui/SearchInput'
-import { LABEL_ADD_TO_SECTION, MSG_SELECT_FRAMES } from '../../../shared/config/strings'
+import { useI18n } from '../../../shared/i18n/useI18n'
 import { SectionTree } from './components/SectionTree'
 import { SectionTableHeader } from './components/SectionTableHeader'
 import { SectionTableRow } from './components/SectionTableRow'
@@ -57,6 +57,7 @@ export function SectionTreePanel({
   selectedCount: number
   inline?: boolean
 }) {
+  const { strings } = useI18n()
   const [query, setQuery] = useState('')
   const [view, setView] = useState<'tree' | 'table'>('tree')
 
@@ -91,7 +92,7 @@ export function SectionTreePanel({
         <Fragment>
           <VerticalSpace space="small" />
           <Text>
-            <strong>{LABEL_ADD_TO_SECTION}</strong>
+            <strong>{strings.organize.addToSection}</strong>
           </Text>
           <VerticalSpace space="extraSmall" />
         </Fragment>
@@ -156,35 +157,6 @@ export function SectionTreePanel({
           </>
         )}
       </div>
-
-      {/* Warning bar shown in inline (sections tab) mode when no frames are selected */}
-      {inline && selectedCount === 0 && (
-        <div
-          style={{
-            padding: '12px 16px 16px',
-            background: 'var(--figma-color-bg)',
-            borderTop: '1px solid var(--figma-color-border)',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-              padding: '12px 16px',
-              borderRadius: 'var(--border-radius-6)',
-              background: 'var(--figma-color-bg-warning)',
-              fontSize: 13,
-            }}
-          >
-            <span style={{ color: 'var(--figma-color-icon-onwarning)', display: 'flex' }}>
-              <IconWarning16 />
-            </span>
-            <span style={{ color: 'var(--figma-color-text-onwarning)' }}>{MSG_SELECT_FRAMES}</span>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

@@ -1,23 +1,13 @@
+import './organize.css'
 import { useState, useEffect } from 'preact/hooks'
 import { emit, on } from '@create-figma-plugin/utilities'
-import { Button, IconWarning16, VerticalSpace, SegmentedControl } from '@create-figma-plugin/ui'
+import { Button, SegmentedControl } from '@create-figma-plugin/ui'
+import { FORMATS } from '../../../shared/config'
+import { parseFlatSectionPath } from '../../../entities/frame/api'
+import { SectionPreview } from '../../../features/place-sections/ui/components/SectionPreview'
 import { track } from '../../../shared/analytics/index'
-import {
-  MODE_BY_FIELDS,
-  MODE_BY_PATH,
-  MODE_SECTIONS,
-  LABEL_FORMAT,
-  LABEL_CHANNEL,
-  LABEL_PLATFORM,
-  LABEL_CREATIVE,
-  PLACEHOLDER_FORMAT,
-  PLACEHOLDER_CHANNEL,
-  PLACEHOLDER_PLATFORM,
-  PLACEHOLDER_CREATIVE,
-  MSG_SELECT_FRAMES,
-  MSG_FILL_FIELDS,
-  placeBtnLabel,
-} from '../../../shared/config/strings'
+import { useI18n } from '../../../shared/i18n/useI18n'
+import type { Language } from '../../../shared/i18n'
 import { SelectionIndicator } from '../../../features/place-sections/ui/components/SelectionIndicator'
 import { PlaceResultMessage } from '../../../features/place-sections/ui/components/PlaceResultMessage'
 import { PathField } from '../../../features/place-sections/ui/components/PathField'
@@ -27,10 +17,25 @@ import type { SectionFormat } from '../../../entities/frame/model/types'
 
 /**
  * Place tab root component. Lets the user assign selected Figma frames to a section hierarchy.
- * Supports two input modes: "fields" (separate dropdowns) and "path" (slash-separated input).
+ * Accepts separate fields, a slash-separated path or an existing section.
  * Emits `get-sections` on mount and listens for `sections-data`, `selection-change`, and `place-result`.
+ * @param props - Place tab inputs.
+ * @param props.flatSections - Whether path input requires exactly four segments.
+ * @param props.isExporting - Whether conversion must wait for export to finish.
+ * @param props.language - Language for placement results.
+ * @returns Place tab content.
  */
-export function OrganizePage() {
+export function OrganizePage({
+  flatSections,
+  isExporting,
+  language,
+}: {
+  flatSections: boolean
+  isExporting: boolean
+  language: Language
+}) {
+  const { strings, plurals } = useI18n()
+  const [canConvert, setCanConvert] = useState(false)
   const [sections, setSections] = useState<SectionFormat[]>([])
   const [selectedCount, setSelectedCount] = useState(0)
   const [inputMode, setInputMode] = useState<'fields' | 'path' | 'sections'>('fields')
@@ -46,9 +51,20 @@ export function OrganizePage() {
 
   const [result, setResult] = useState<{ success: boolean; message: string } | null>(null)
 
+  useEffect(
+    () => setResult(null),
+    [language, flatSections, inputMode, format, channel, platform, creative, pathInput],
+  )
+
   useEffect(() => {
     const offs = [
-      on('sections-data', ({ sections }: { sections: SectionFormat[] }) => setSections(sections)),
+      on(
+        'sections-data',
+        ({ sections, canConvert }: { sections: SectionFormat[]; canConvert?: boolean }) => {
+          setSections(sections)
+          setCanConvert(canConvert ?? false)
+        },
+      ),
       on('selection-change', ({ count }: { count: number }) => setSelectedCount(count)),
       on('place-result', ({ success, message }: { success: boolean; message: string }) =>
         setResult({ success, message }),
@@ -69,27 +85,21 @@ export function OrganizePage() {
     ),
   ]
 
-  // Effective values based on mode
-  /** Returns the active format/channel/platform/creative values from whichever input mode is selected. */
-  function getEffectiveValues() {
-    if (inputMode === 'fields') {
-      return { fmt: format.trim(), ch: channel.trim(), pl: platform.trim(), cr: creative.trim() }
-    }
-    const parts = pathInput.split('/').map((s) => s.trim())
-    return { fmt: parts[0] || '', ch: parts[1] || '', pl: parts[2] || '', cr: parts[3] || '' }
-  }
-
-  const { fmt: eFmt, ch: eCh, pl: ePl, cr: eCr } = getEffectiveValues()
-  // In "sections" mode placement is done via the + buttons in the panel, not the bottom button
-  const canPlace = inputMode !== 'sections' && !!(eFmt && eCh && ePl && eCr && selectedCount > 0)
-  const showBottomBar = inputMode !== 'sections'
+  const parts =
+    inputMode === 'fields' ? [format, channel, platform, creative] : pathInput.split('/')
+  const [fmt = '', ch = '', pl = '', cr = ''] = parts.map((part) => part.trim())
+  const path = [fmt.toUpperCase(), ch, pl, cr]
+  const complete = path.every(Boolean)
+  const invalid =
+    flatSections && (parts.length > 4 || (complete && !parseFlatSectionPath(path.join('/'))))
+  const canPlace = complete && !invalid && selectedCount > 0
 
   /**
    * Clears the previous result, tracks the analytics event, and emits `place-frames` to the code thread.
-   * @param fmt
-   * @param ch
-   * @param pl
-   * @param cr
+   * @param fmt - Format section.
+   * @param ch - Channel section.
+   * @param pl - Platform section.
+   * @param cr - Creative section.
    */
   function doPlace(fmt: string, ch: string, pl: string, cr: string) {
     setResult(null)
@@ -101,29 +111,36 @@ export function OrganizePage() {
       frame_count: selectedCount,
       input_mode: inputMode,
     })
-    emit('place-frames', { formatName: fmt, channelName: ch, platformName: pl, creativeName: cr })
+    emit('place-frames', {
+      formatName: fmt,
+      channelName: ch,
+      platformName: pl,
+      creativeName: cr,
+      ...(language === 'en' ? { language } : {}),
+    })
   }
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        fontFamily: 'Inter, system-ui, sans-serif',
-        fontSize: 12,
-      }}
-    >
-      {/* Fixed top: indicator + mode toggle */}
-      <div style={{ padding: '12px 12px 0' }}>
-        <SelectionIndicator />
+    <div class="organize-page">
+      <div class="organize-header">
+        <SelectionIndicator count={selectedCount} />
+        {canConvert && (
+          <Button
+            secondary
+            fullWidth
+            disabled={isExporting}
+            onClick={() => emit('convert-sections', { language })}
+          >
+            {flatSections ? strings.organize.convertToFlat : strings.organize.convertToNested}
+          </Button>
+        )}
         <div class="seg-full">
           <SegmentedControl
             value={inputMode}
             options={[
-              { value: 'fields', children: MODE_BY_FIELDS },
-              { value: 'path', children: MODE_BY_PATH },
-              { value: 'sections', children: MODE_SECTIONS },
+              { value: 'fields', children: strings.organize.byFields },
+              { value: 'path', children: strings.organize.byPath },
+              { value: 'sections', children: strings.organize.sections },
             ]}
             onValueChange={(value) => {
               // SegmentedControl reports a string even when all options use known modes.
@@ -132,7 +149,6 @@ export function OrganizePage() {
             }}
           />
         </div>
-        <VerticalSpace space="small" />
       </div>
 
       {/* Sections mode: full-width panel fills remaining space */}
@@ -149,36 +165,39 @@ export function OrganizePage() {
 
       {/* Fields / path mode: scrollable content */}
       {inputMode !== 'sections' && (
-        <div style={{ flex: 1, overflowY: 'auto', minHeight: 0, padding: '0 12px 12px' }}>
+        <div class="organize-body">
           {inputMode === 'fields' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div class="organize-format" role="radiogroup" aria-label={strings.fields.format}>
+                <span>{strings.fields.format}</span>
+                <div class="seg-full">
+                  <SegmentedControl
+                    value={format}
+                    onValueChange={setFormat}
+                    options={FORMATS.map((value) => ({ value: value.toUpperCase() }))}
+                  />
+                </div>
+              </div>
               <PathField
-                label={LABEL_FORMAT}
-                value={format}
-                onChange={setFormat}
-                options={['JPG', 'PNG', 'WEBP', 'GIF']}
-                placeholder={PLACEHOLDER_FORMAT}
-              />
-              <PathField
-                label={LABEL_CHANNEL}
+                label={strings.fields.channel}
                 value={channel}
                 onChange={setChannel}
                 options={channelOptions}
-                placeholder={PLACEHOLDER_CHANNEL}
+                placeholder={strings.fields.channelHint}
               />
               <PathField
-                label={LABEL_PLATFORM}
+                label={strings.fields.platform}
                 value={platform}
                 onChange={setPlatform}
                 options={platformOptions}
-                placeholder={PLACEHOLDER_PLATFORM}
+                placeholder={strings.fields.platformHint}
               />
               <PathField
-                label={LABEL_CREATIVE}
+                label={strings.fields.creative}
                 value={creative}
                 onChange={setCreative}
                 options={creativeOptions}
-                placeholder={PLACEHOLDER_CREATIVE}
+                placeholder={strings.fields.creativeHint}
               />
             </div>
           )}
@@ -187,47 +206,19 @@ export function OrganizePage() {
             <PathInput value={pathInput} onChange={setPathInput} sections={sections} />
           )}
 
-          {result && <PlaceResultMessage result={result} />}
+          {result ? (
+            <PlaceResultMessage result={result} />
+          ) : (
+            <SectionPreview path={path} flat={flatSections} invalid={invalid} />
+          )}
         </div>
       )}
 
-      {/* Place button or warning — pinned to bottom; hidden in sections mode */}
-      {showBottomBar && (
-        <div
-          style={{
-            padding: '12px 16px 16px',
-            background: 'var(--figma-color-bg)',
-            borderTop: '1px solid var(--figma-color-border)',
-          }}
-        >
-          <div class="export-btn-wrap">
-            <style>{`.export-btn-wrap button { padding: 12px 16px !important; font-size: 13px !important; height: auto !important; }`}</style>
-            {canPlace ? (
-              <Button fullWidth onClick={() => doPlace(eFmt, eCh, ePl, eCr)}>
-                {placeBtnLabel(selectedCount)}
-              </Button>
-            ) : (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 6,
-                  padding: '12px 16px',
-                  borderRadius: 'var(--border-radius-6)',
-                  background: 'var(--figma-color-bg-warning)',
-                  fontSize: 13,
-                }}
-              >
-                <span style={{ color: 'var(--figma-color-icon-onwarning)', display: 'flex' }}>
-                  <IconWarning16 />
-                </span>
-                <span style={{ color: 'var(--figma-color-text-onwarning)' }}>
-                  {selectedCount === 0 ? MSG_SELECT_FRAMES : MSG_FILL_FIELDS}
-                </span>
-              </div>
-            )}
-          </div>
+      {inputMode !== 'sections' && (
+        <div class="organize-action">
+          <Button fullWidth disabled={!canPlace} onClick={() => doPlace(fmt, ch, pl, cr)}>
+            {selectedCount ? plurals.placeFrames(selectedCount) : strings.organize.place}
+          </Button>
         </div>
       )}
     </div>

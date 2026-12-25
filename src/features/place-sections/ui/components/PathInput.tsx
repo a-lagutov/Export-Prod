@@ -1,13 +1,7 @@
 import { useState, useMemo, useRef, useEffect } from 'preact/hooks'
 import { SearchTextbox } from '@create-figma-plugin/ui'
 import { ComboboxDropdown } from '../../../../shared/ui/ComboboxDropdown'
-import {
-  LABEL_FORMAT,
-  LABEL_CHANNEL,
-  LABEL_PLATFORM,
-  LABEL_CREATIVE,
-  PLACEHOLDER_PATH,
-} from '../../../../shared/config/strings'
+import { useI18n } from '../../../../shared/i18n/useI18n'
 import type { SectionFormat } from '../../../../entities/frame/model/types'
 
 /**
@@ -65,6 +59,7 @@ export function PathInput({
   onChange: (v: string) => void
   sections: SectionFormat[]
 }) {
+  const { strings } = useI18n()
   const [open, setOpen] = useState(false)
   // Pending "close dropdown" timer from the last blur; cleared on refocus and unmount.
   const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -99,7 +94,6 @@ export function PathInput({
       <div class="path-input-wrap">
         <SearchTextbox
           value={value}
-          placeholder={PLACEHOLDER_PATH}
           onValueInput={onChange}
           onFocus={() => {
             // Refocus within the blur delay must not let the stale timer close the dropdown.
@@ -123,7 +117,12 @@ export function PathInput({
             gap: 4,
           }}
         >
-          {[LABEL_FORMAT, LABEL_CHANNEL, LABEL_PLATFORM, LABEL_CREATIVE].map((label, i) => (
+          {[
+            strings.fields.format,
+            strings.fields.channel,
+            strings.fields.platform,
+            strings.fields.creative,
+          ].map((label, i) => (
             <span
               key={label}
               style={{

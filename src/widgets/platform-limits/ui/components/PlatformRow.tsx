@@ -1,79 +1,79 @@
-import { useRef } from 'preact/hooks'
-import { Text } from '@create-figma-plugin/ui'
+import { Checkbox } from '@create-figma-plugin/ui'
+import { MIXED_BOOLEAN } from '@create-figma-plugin/utilities'
 import { NumInput } from '../../../../shared/ui/NumInput'
-import { tooltipExportPlatform, SUFFIX_MB } from '../../../../shared/config/strings'
+import { useI18n } from '../../../../shared/i18n/useI18n'
+
+import { GifDelayField } from '../../../../shared/ui/GifDelayField'
 
 /**
- * Row for setting the size limit for a specific format + platform combination.
- * Contains a platform-filtered export button, the platform name, and a numeric limit input.
- * Clicking anywhere on the row focuses the input.
- * @param root0
- * @param root0.name
- * @param root0.format
- * @param root0.value
- * @param root0.onChange
- * @param root0.isExporting
- * @param root0.onExport
+ * Selection and size limit for a channel or platform.
+ * @param root0 Component properties.
+ * @param root0.name Platform name.
+ * @param root0.label Full accessible name of the channel or platform.
+ * @param root0.value Platform size limit.
+ * @param root0.onChange Updates the platform size limit.
+ * @param root0.selectionDisabled Whether platform selection is disabled.
+ * @param root0.gifDelay Optional delay override for a GIF branch.
+ * @param root0.gifDelay.value
+ * @param root0.gifDelay.onChange
+ * @param root0.selected Whether the platform is selected for export.
+ * @param root0.onSelectionChange Updates selection for the platform.
+ * @returns Platform checkbox and limit input.
  */
 export function PlatformRow({
   name,
-  format,
+  label,
   value,
   onChange,
-  isExporting,
-  onExport,
+  selectionDisabled,
+  selected,
+  gifDelay,
+  onSelectionChange,
 }: {
   name: string
-  format: string
+  label: string
   value: string
-  onChange: (v: string) => void
-  isExporting: boolean
-  onExport: () => void
+  onChange: (value: string) => void
+  selectionDisabled: boolean
+  gifDelay?: { value: string; onChange: (value: string) => void }
+  selected: boolean | typeof MIXED_BOOLEAN
+  onSelectionChange: (selected: boolean) => void
 }) {
-  const containerRef = useRef<HTMLDivElement>(null)
+  const { strings } = useI18n()
   return (
     <div
-      class="limit-row"
+      class="limit-row platform-limit-row"
+      onClick={(event) => {
+        if (!selectionDisabled && event.target === event.currentTarget) {
+          onSelectionChange(selected !== true)
+        }
+      }}
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: 8,
-        marginBottom: 4,
+        justifyContent: 'space-between',
+        gap: 12,
         padding: '2px 4px',
-        cursor: 'default',
+        cursor: selectionDisabled ? undefined : 'pointer',
       }}
-      onClick={() => containerRef.current?.querySelector('input')?.focus()}
     >
-      <button
-        class="btn-icon"
-        onClick={(e) => {
-          e.stopPropagation()
-          if (!isExporting) onExport()
-        }}
-        disabled={isExporting}
-        title={tooltipExportPlatform(format.toUpperCase(), name)}
-        style={{
-          width: 22,
-          height: 22,
-          padding: 0,
-          fontSize: 12,
-          border: '1px solid var(--figma-color-border)',
-          borderRadius: 4,
-          background: 'var(--figma-color-bg-secondary)',
-          color: isExporting ? 'var(--figma-color-text-disabled)' : 'var(--figma-color-text)',
-          cursor: isExporting ? 'default' : 'pointer',
-          flexShrink: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
+      <Checkbox
+        aria-label={label}
+        value={selected}
+        disabled={selectionDisabled}
+        onValueChange={onSelectionChange}
       >
-        ↓
-      </button>
-      <div style={{ flex: 1 }}>
-        <Text>{name}</Text>
+        <span class="platform-limit-name">{name}</span>
+      </Checkbox>
+      <div class="format-limit-fields">
+        {gifDelay && <GifDelayField {...gifDelay} />}
+        <NumInput
+          value={value}
+          onChange={onChange}
+          suffix={strings.limits.kilobytes}
+          label={strings.limits.sizeLimit}
+        />
       </div>
-      <NumInput value={value} onChange={onChange} suffix={SUFFIX_MB} containerRef={containerRef} />
     </div>
   )
 }

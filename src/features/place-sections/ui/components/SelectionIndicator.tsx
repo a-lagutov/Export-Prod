@@ -1,22 +1,27 @@
+import { Button, IconFrame16 } from '@create-figma-plugin/ui'
 import { emit } from '@create-figma-plugin/utilities'
-import { BTN_ALIGN_SECTIONS } from '../../../../shared/config/strings'
+import { useI18n } from '../../../../shared/i18n/useI18n'
 
-/** Renders the "Выровнять секции" link that triggers the align-sections operation. */
-export function SelectionIndicator() {
+/** Shows the canvas selection independently of the placement mode.
+ * @param props - Selection state.
+ * @param props.count - Number of selected frames on the canvas.
+ * @returns Selection status and the page alignment action.
+ */
+export function SelectionIndicator({ count }: { count: number }) {
+  const { strings, plurals } = useI18n()
   return (
-    <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
-      <span
-        class="link-text"
+    <div class="organize-selection">
+      <div role="status">
+        <IconFrame16 aria-hidden="true" />
+        <span>{count ? plurals.selectedFrames(count) : strings.organize.selectFrames}</span>
+      </div>
+      <Button
+        secondary
+        data-tooltip={strings.organize.alignHint}
         onClick={() => emit('align-sections')}
-        style={{
-          cursor: 'pointer',
-          fontSize: 11,
-          color: 'var(--figma-color-text-brand)',
-          userSelect: 'none',
-        }}
       >
-        {BTN_ALIGN_SECTIONS}
-      </span>
+        {strings.organize.alignSections}
+      </Button>
     </div>
   )
 }

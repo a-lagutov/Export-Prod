@@ -1,32 +1,40 @@
-import { Fragment } from 'preact'
 import { useState } from 'preact/hooks'
-import { Button, VerticalSpace, Muted } from '@create-figma-plugin/ui'
-import { useExport } from '../../../features/export-frames/model/useExport'
+import {
+  Button,
+  IconButton,
+  IconNavigateBack24,
+  IconPause24,
+  IconPlay24,
+  IconRestart24,
+  IconStop24,
+  IconVersionHistorySmall24,
+  Muted,
+  VerticalSpace,
+} from '@create-figma-plugin/ui'
+import type { useExport } from '../../../features/export-frames/model/useExport'
 import { ResizeLimitsScreen } from '../../../widgets/resize-limits/ui/ResizeLimitsScreen'
 import { SetupGuide } from '../../../features/export-frames/ui/SetupGuide'
 import { ResizeLimitsButton } from '../../../widgets/resize-limits/ui/components/ResizeLimitsButton'
 import { PlatformLimitsSection } from '../../../widgets/platform-limits/ui/PlatformLimitsSection'
-import { GifDelayRow } from '../../../widgets/platform-limits/ui/components/GifDelayRow'
 import { ProgressBar } from '../../../shared/ui/ProgressBar'
-import { declension } from '../../../shared/lib/declension'
-import {
-  MSG_SCANNING,
-  BTN_RESCAN,
-  BTN_CANCEL,
-  BTN_CLEAR_EXPORT,
-  BTN_DOWNLOAD_ZIP,
-  SUFFIX_MB,
-  DECLENSION_FILE,
-  exportBtnLabel,
-} from '../../../shared/config/strings'
+import { useI18n } from '../../../shared/i18n/useI18n'
 
 /**
- * Export tab root component. Manages the `screen` state (`"main"` | `"resize-limits"`)
- * and delegates all export logic to `useExport`. Renders either the main export UI
- * or the `ResizeLimitsScreen` sub-screen based on current screen state.
+ * Export tab root component. Renders the export controls, resize limits, or session export history.
+ * @param props - Export tab inputs.
+ * @param props.exportState - Current export state and actions.
+ * @param props.flatSections - Whether the flat section guide applies.
+ * @returns Export tab content.
  */
-export function ExportPage() {
-  const [screen, setScreen] = useState<'main' | 'resize-limits'>('main')
+export function ExportPage({
+  exportState,
+  flatSections,
+}: {
+  exportState: ReturnType<typeof useExport>
+  flatSections: boolean
+}) {
+  const { strings, plurals, language } = useI18n()
+  const [screen, setScreen] = useState<'main' | 'resize-limits' | 'history'>('main')
 
   const {
     phase,
@@ -34,14 +42,20 @@ export function ExportPage() {
     items,
     platformSizes,
     setPlatformSizes,
+    excludedTargets,
+    selectedCount,
     frameSizes,
     setFrameSizes,
     gifDelay,
     setGifDelay,
+    gifDelayOverrides,
+    setGifDelayOverrides,
     progress,
     zipBlob,
-    zipSizeMb,
+    zipSizeKb,
     exportedCount,
+    exportHistory,
+    gifFailures,
     exportedFilter,
     search,
     setSearch,
@@ -51,22 +65,82 @@ export function ExportPage() {
     setResizeBtnHovered,
     resizeBtnPressed,
     setResizeBtnPressed,
-    formatPlatforms,
-    hasGif,
+    formatChannels,
     progressPct,
     isExporting,
+    isPaused,
+    canPause,
     handleRescan,
-    handleExport,
+    handleSelectedExport,
+    changeExportSelection,
     handleCancel,
+    togglePause,
     handleDownload,
-  } = useExport()
+    downloadArchive,
+  } = exportState
+
+  const gifDelays = {
+    values: gifDelayOverrides,
+    onChange: (key: string, value: string) =>
+      setGifDelayOverrides((prev) => ({ ...prev, [key]: value })),
+  }
+
+  const historyButton = (
+    <Button
+      secondary
+      fullWidth
+      class="export-icon-button"
+      aria-label={strings.export.history}
+      data-tooltip={strings.export.history}
+      onClick={() => setScreen('history')}
+    >
+      <IconVersionHistorySmall24 />
+    </Button>
+  )
+
+  if (screen === 'history') {
+    const dateFormat = new Intl.DateTimeFormat(language, {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    })
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+        <header style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 12px' }}>
+          <IconButton
+            aria-label={strings.export.historyBack}
+            data-tooltip={strings.export.historyBack}
+            onClick={() => setScreen('main')}
+          >
+            <IconNavigateBack24 />
+          </IconButton>
+          <h2 style={{ fontSize: 13, margin: 0 }}>{strings.export.history}</h2>
+        </header>
+        <div style={{ overflowY: 'auto', padding: 12, display: 'grid', gap: 8 }}>
+          {exportHistory.length === 0 && <Muted>{strings.export.historyEmpty}</Muted>}
+          {exportHistory.map((archive, index) => (
+            <div key={exportHistory.length - index}>
+              <Button fullWidth secondary onClick={() => downloadArchive(archive)}>
+                {archive.name}
+              </Button>
+              <div style={{ marginTop: 4 }}>
+                <Muted>
+                  {dateFormat.format(archive.completedAt)} · {archive.sizeKb}{' '}
+                  {strings.limits.kilobytes} · {plurals.files(archive.count)}
+                </Muted>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    )
+  }
 
   // ── Loading state ──────────────────────────────────────────────────────────
   if (phase === 'loading') {
     return (
       <div style={{ padding: 16, textAlign: 'center' }}>
         <VerticalSpace space="large" />
-        <Muted>{MSG_SCANNING}</Muted>
+        <Muted>{strings.export.scanning}</Muted>
       </div>
     )
   }
@@ -75,10 +149,10 @@ export function ExportPage() {
   if (phase === 'empty') {
     return (
       <div style={{ padding: 12, flex: 1, minHeight: 0, overflowY: 'auto' }}>
-        <SetupGuide />
+        <SetupGuide flatSections={flatSections} />
         <VerticalSpace space="small" />
         <Button fullWidth onClick={handleRescan}>
-          {BTN_RESCAN}
+          {strings.export.rescan}
         </Button>
       </div>
     )
@@ -90,6 +164,7 @@ export function ExportPage() {
       <ResizeLimitsScreen
         tree={tree}
         frameSizes={frameSizes}
+        gifDelays={gifDelays}
         onFrameSizeChange={(key, val) => setFrameSizes((prev) => ({ ...prev, [key]: val }))}
         search={search}
         onSearch={setSearch}
@@ -111,6 +186,12 @@ export function ExportPage() {
         fontSize: 12,
       }}
     >
+      <style>{`
+        .export-btn-wrap { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 8px; }
+        .export-btn-wrap button { padding: 12px 16px !important; font-size: 13px !important; height: auto !important; min-height: 42px; }
+        .export-btn-wrap.has-restart { grid-template-columns: 42px minmax(0, 1fr) 42px; }
+        .export-btn-wrap button.export-icon-button { display: grid; place-items: center; padding: 0 !important; }
+      `}</style>
       <div style={{ flex: 1, overflowY: 'auto', minHeight: 0, padding: 12 }}>
         {/* Resize limits button */}
         <ResizeLimitsButton
@@ -128,24 +209,39 @@ export function ExportPage() {
         />
 
         {/* Platform limits */}
-        {formatPlatforms.length > 0 && (
+        {formatChannels.length > 0 && (
           <PlatformLimitsSection
-            formatPlatforms={formatPlatforms}
+            formatChannels={formatChannels}
             platformSizes={platformSizes}
+            gifDelay={gifDelay}
+            gifDelays={gifDelays}
+            onGifDelayChange={setGifDelay}
             isExporting={isExporting}
             onChange={(key, v) => setPlatformSizes((prev) => ({ ...prev, [key]: v }))}
-            onExport={handleExport}
+            excludedTargets={excludedTargets}
+            onSelectionChange={changeExportSelection}
           />
         )}
-
-        {/* GIF delay */}
-        {hasGif && (
-          <Fragment>
-            <VerticalSpace space="small" />
-            <GifDelayRow value={gifDelay} onChange={setGifDelay} />
-          </Fragment>
-        )}
       </div>
+
+      {!isExporting && gifFailures.length > 0 && (
+        <div
+          role="alert"
+          style={{
+            padding: '4px 12px',
+            maxHeight: '25%',
+            overflowY: 'auto',
+            overflowWrap: 'anywhere',
+            color: 'var(--figma-color-text-danger)',
+          }}
+        >
+          {gifFailures.map(({ path, overLimit }) => (
+            <div key={path}>
+              {overLimit ? strings.export.gifOverLimit : strings.export.gifFailed}: {path}
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Export button */}
       {!isExporting && phase !== 'done' && (
@@ -157,9 +253,9 @@ export function ExportPage() {
           }}
         >
           <div class="export-btn-wrap">
-            <style>{`.export-btn-wrap button { padding: 12px 16px !important; font-size: 13px !important; height: auto !important; }`}</style>
-            <Button fullWidth onClick={() => handleExport()}>
-              {exportBtnLabel(items.length)}
+            {historyButton}
+            <Button fullWidth disabled={selectedCount === 0} onClick={handleSelectedExport}>
+              {plurals.exportFiles(selectedCount)}
             </Button>
           </div>
         </div>
@@ -176,22 +272,26 @@ export function ExportPage() {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <ProgressBar pct={progressPct} />
-            <span
-              class="link-text"
-              onClick={handleCancel}
-              style={{
-                cursor: 'pointer',
-                fontSize: 11,
-                color: 'var(--figma-color-text-danger)',
-                userSelect: 'none',
-                flexShrink: 0,
-              }}
+            <IconButton
+              aria-label={isPaused ? strings.export.resume : strings.export.pause}
+              data-tooltip={isPaused ? strings.export.resume : strings.export.pause}
+              disabled={!canPause}
+              style={{ color: 'var(--figma-color-icon-secondary)' }}
+              onClick={togglePause}
             >
-              {BTN_CANCEL}
-            </span>
+              {isPaused ? <IconPlay24 /> : <IconPause24 />}
+            </IconButton>
+            <IconButton
+              aria-label={strings.export.stop}
+              data-tooltip={strings.export.stop}
+              style={{ color: 'var(--figma-color-icon-danger)' }}
+              onClick={handleCancel}
+            >
+              <IconStop24 />
+            </IconButton>
           </div>
           <VerticalSpace space="extraSmall" />
-          <Muted>{progress.text}</Muted>
+          <Muted>{isPaused ? strings.export.paused : progress.text}</Muted>
         </div>
       )}
 
@@ -204,32 +304,28 @@ export function ExportPage() {
             borderTop: '1px solid var(--figma-color-border)',
           }}
         >
-          <div class="export-btn-wrap">
-            <style>{`.export-btn-wrap button { padding: 12px 16px !important; font-size: 13px !important; height: auto !important; }`}</style>
+          <div class="export-btn-wrap has-restart">
+            {historyButton}
             <Button fullWidth onClick={handleDownload}>
-              {BTN_DOWNLOAD_ZIP}
+              {strings.export.downloadZip}
               {exportedFilter?.platform
                 ? ` ${exportedFilter.platform}`
                 : exportedFilter?.format
                   ? ` ${exportedFilter.format.toUpperCase()}`
                   : ''}{' '}
-              · {zipSizeMb} {SUFFIX_MB} · {exportedCount}{' '}
-              {declension(exportedCount, ...DECLENSION_FILE)}
+              · {zipSizeKb} {strings.limits.kilobytes} · {plurals.files(exportedCount)}
             </Button>
-          </div>
-          <div style={{ textAlign: 'center', marginTop: 8 }}>
-            <span
-              class="link-text"
-              onClick={handleRescan}
-              style={{
-                cursor: 'pointer',
-                fontSize: 11,
-                color: 'var(--figma-color-text-brand)',
-                userSelect: 'none',
-              }}
+            <Button
+              secondary
+              fullWidth
+              class="export-icon-button"
+              aria-label={strings.export.restart}
+              data-tooltip={strings.export.restart}
+              disabled={selectedCount === 0}
+              onClick={handleSelectedExport}
             >
-              {BTN_CLEAR_EXPORT}
-            </span>
+              <IconRestart24 />
+            </Button>
           </div>
         </div>
       )}

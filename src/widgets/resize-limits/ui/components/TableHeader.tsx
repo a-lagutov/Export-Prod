@@ -1,8 +1,13 @@
 import { FlatTableHeader } from '../../../../shared/ui/FlatTableHeader'
-import { HEADER_LIMIT, HEADER_SIZE } from '../../../../shared/config/strings'
+import { useI18n } from '../../../../shared/i18n/useI18n'
 
-/** Sticky column header for the resize-limits table view. Extra column: frame size. Last column: weight limit. */
-export function TableHeader() {
+/**
+ * Sticky column header for the resize-limits table view. Extra column: frame size. Last column: weight limit.
+ * @param root0
+ * @param root0.hasGif
+ */
+export function TableHeader({ hasGif }: { hasGif: boolean }) {
+  const { strings } = useI18n()
   return (
     <FlatTableHeader
       extraCell={
@@ -14,20 +19,20 @@ export function TableHeader() {
             flexShrink: 0,
           }}
         >
-          {HEADER_SIZE}
+          {strings.limits.size}
         </span>
       }
       lastCell={
         <span
           style={{
-            width: 72,
+            width: hasGif ? 132 : 72,
             fontSize: 10,
             color: 'var(--figma-color-text-tertiary)',
             flexShrink: 0,
             textAlign: 'right',
           }}
         >
-          {HEADER_LIMIT}
+          {strings.limits.limit}
         </span>
       }
     />
