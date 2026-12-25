@@ -8,11 +8,16 @@ export function ResizeHandle() {
     const startY = e.clientY
     const startH = window.innerHeight
 
+    /**
+     * Emits the new height, clamped to the minimum window size.
+     * @param ev - Current pointer position.
+     */
     function onMove(ev: MouseEvent) {
       const newH = Math.max(200, startH + (ev.clientY - startY))
       emit('resize', { height: Math.round(newH) })
     }
 
+    /** Removes the drag listeners when the user releases the mouse. */
     function onUp() {
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseup', onUp)

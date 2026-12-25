@@ -55,6 +55,10 @@ export function filterNode(node: TreeNode, query: string): TreeNode | null {
  */
 export function countFrames(node: TreeNode): string {
   let count = 0
+  /**
+   * Counts frame nodes while visiting this subtree.
+   * @param n - Node to visit.
+   */
   function walk(n: TreeNode) {
     if (n.type === 'frame') count++
     n.children?.forEach(walk)
