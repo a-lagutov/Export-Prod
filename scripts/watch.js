@@ -1,4 +1,5 @@
 const esbuild = require('esbuild')
+const inlineResizeWorker = require('./inline-resize-worker')
 const fs = require('fs')
 const path = require('path')
 
@@ -122,10 +123,11 @@ async function watch() {
     define: {
       ...envDefine,
     },
-    loader: { '.css': 'css' },
+    loader: { '.css': 'css', '.wasm': 'binary' },
     target: 'es2017',
     plugins: [
       fixFigmaPluginCssImports,
+      inlineResizeWorker(root),
       {
         name: 'write-html',
         setup(build) {

@@ -37,7 +37,7 @@ export type DitherMethod = 'floyd-steinberg' | 'jarvis-judice-ninke' | 'bayer'
 /**
  * Dithering method to use during compression.
  * `'best'` — try all three algorithms and pick the one that achieves the highest
- * quality (maxColors for GIF, quantisation levels for PNG, largest blob for JPG/WebP).
+ * quality (quantisation levels for PNG, largest blob for JPG/WebP).
  * Set to a specific method name to skip the multi-algorithm search and always
  * use that algorithm (faster export, useful when you know the best method from logs).
  */
@@ -60,30 +60,6 @@ export const JPG_DITHER_CANDIDATES = false
  * sufficient to break up smooth gradients before DCT encoding.
  */
 export const JPG_DITHER_LEVELS = 64
-
-/** Number of binary search iterations for PNG quantization */
-export const PNG_SEARCH_ITERATIONS = 8
-
-/** PNG quantization levels range */
-export const PNG_LEVELS_MIN = 2
-export const PNG_LEVELS_MAX = 256
-
-/**
- * When true, binary search runs for each dithering algorithm and the one achieving
- * the highest quantisation levels ≤ limit wins.
- * When false, DITHER_METHOD is applied directly — no multi-algorithm comparison.
- */
-export const PNG_DITHER_CANDIDATES = false
-
-/** Number of binary search iterations for GIF maxColors */
-export const GIF_SEARCH_ITERATIONS = 6
-
-/**
- * When true, binary search runs for each dithering algorithm and the one achieving
- * the highest maxColors ≤ limit wins.
- * When false, DITHER_METHOD is applied directly — no multi-algorithm comparison.
- */
-export const GIF_DITHER_CANDIDATES = true
 
 // ── GIF animation ─────────────────────────────────────────────────────────────
 

@@ -1,4 +1,5 @@
 const esbuild = require('esbuild')
+const inlineResizeWorker = require('./inline-resize-worker')
 const minifyHtml = require('@minify-html/node')
 const fs = require('fs')
 const path = require('path')
@@ -119,9 +120,9 @@ async function build() {
     define: {
       ...envDefine,
     },
-    loader: { '.css': 'css' },
+    loader: { '.css': 'css', '.wasm': 'binary' },
     target: 'es2017',
-    plugins: [fixFigmaPluginCssImports],
+    plugins: [fixFigmaPluginCssImports, inlineResizeWorker(root)],
   })
 
   // 4. Generate dist/ui.html — inline JS and CSS (Figma doesn't resolve external files)

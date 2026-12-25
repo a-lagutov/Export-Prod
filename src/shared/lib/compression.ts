@@ -1,25 +1,53 @@
+import { encodeJpegToLimit, encodePngToLimit } from './still-codecs'
 import * as config from '../config/index'
 import * as logger from '../logger'
 import { ditherPixels, makeChannelQuantize, DITHER_METHODS } from './dither'
 import type { DitherMethod } from './dither'
 
+type RasterCanvas = HTMLCanvasElement | OffscreenCanvas
+
 /**
- * Decodes PNG bytes into an HTMLCanvasElement by creating a temporary Blob URL.
+ * Creates a canvas in the current execution context.
+ * @param width
+ * @param height
+ */
+function createCanvas(width: number, height: number): RasterCanvas {
+  if (typeof document === 'undefined') return new OffscreenCanvas(width, height)
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  return canvas
+}
+
+/**
+ * Decodes PNG bytes into a canvas in the UI or worker.
  * @param pngBytes - Raw PNG data exported from Figma.
  * @returns A canvas element with the image drawn on it.
  */
-export function pngBytesToCanvas(pngBytes: Uint8Array): Promise<HTMLCanvasElement> {
-  return new Promise((resolve) => {
-    const blob = new Blob([pngBytes as BlobPart], { type: 'image/png' })
+export async function pngBytesToCanvas(pngBytes: Uint8Array): Promise<RasterCanvas> {
+  const blob = new Blob([pngBytes as BlobPart], { type: 'image/png' })
+  if (typeof document === 'undefined') {
+    const bitmap = await createImageBitmap(blob)
+    try {
+      const canvas = createCanvas(bitmap.width, bitmap.height)
+      canvas.getContext('2d')!.drawImage(bitmap, 0, 0)
+      return canvas
+    } finally {
+      bitmap.close()
+    }
+  }
+  return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(blob)
     const img = new Image()
     img.onload = () => {
-      const canvas = document.createElement('canvas')
-      canvas.width = img.width
-      canvas.height = img.height
+      const canvas = createCanvas(img.width, img.height)
       canvas.getContext('2d')!.drawImage(img, 0, 0)
       URL.revokeObjectURL(url)
       resolve(canvas)
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      reject(new Error('Cannot decode the exported PNG'))
     }
     img.src = url
   })
@@ -33,28 +61,14 @@ export function pngBytesToCanvas(pngBytes: Uint8Array): Promise<HTMLCanvasElemen
  * @returns A Blob encoded in the given MIME type.
  */
 export function canvasToBlob(
-  canvas: HTMLCanvasElement,
+  canvas: RasterCanvas,
   mimeType: string,
   quality?: number,
 ): Promise<Blob> {
+  if ('convertToBlob' in canvas) return canvas.convertToBlob({ type: mimeType, quality })
   return new Promise((resolve) => {
     canvas.toBlob((blob) => resolve(blob!), mimeType, quality)
   })
-}
-
-/**
- * Creates a temporary canvas from raw RGBA pixel data and encodes it as PNG.
- * @param pixels - RGBA pixel data (4 bytes per pixel, row-major).
- * @param width - Image width in pixels.
- * @param height - Image height in pixels.
- * @returns A PNG Blob.
- */
-function encodePng(pixels: ImageDataArray, width: number, height: number): Promise<Blob> {
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  canvas.getContext('2d')!.putImageData(new ImageData(pixels, width, height), 0, 0)
-  return canvasToBlob(canvas, 'image/png')
 }
 
 /**
@@ -73,9 +87,7 @@ function encodeImage(
   mimeType: string,
   quality: number,
 ): Promise<Blob> {
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
+  const canvas = createCanvas(width, height)
   canvas.getContext('2d')!.putImageData(new ImageData(pixels, width, height), 0, 0)
   return canvasToBlob(canvas, mimeType, quality)
 }
@@ -123,86 +135,6 @@ async function binarySearchQuality(
 }
 
 /**
- * Compresses a PNG to fit within the target size by reducing per-channel colour
- * quantisation levels and applying dithering to maintain visual quality.
- *
- * Strategy: for each of three dithering algorithms (Bayer, Floyd-Steinberg,
- * Jarvis-Judice-Ninke), binary-search over the quantisation level range
- * (PNG_LEVELS_MIN – PNG_LEVELS_MAX) to find the highest level (best quality)
- * whose encoded PNG fits the limit.  The combination with the highest level is
- * used; ties are broken in favour of the algorithm listed last in DITHER_METHODS
- * (Jarvis-Judice-Ninke).
- * @param canvas - Source canvas with the original image.
- * @param targetSize - Maximum allowed file size in bytes.
- * @returns A PNG Blob within the target size.
- */
-export async function compressPngToTarget(
-  canvas: HTMLCanvasElement,
-  targetSize: number,
-): Promise<Blob> {
-  const { width, height } = canvas
-  const originalPixels = canvas.getContext('2d')!.getImageData(0, 0, width, height).data
-
-  // When a specific method is configured, skip the multi-algorithm search.
-  const methodsToTry = config.PNG_DITHER_CANDIDATES
-    ? config.DITHER_METHOD === 'best'
-      ? DITHER_METHODS
-      : [config.DITHER_METHOD]
-    : [config.DITHER_METHOD === 'best' ? 'jarvis-judice-ninke' : config.DITHER_METHOD]
-
-  let bestBlob: Blob | null = null
-  let bestLevels = 0
-  let bestMethod: DitherMethod | null = null
-
-  for (const method of methodsToTry) {
-    let lo = config.PNG_LEVELS_MIN,
-      hi = config.PNG_LEVELS_MAX,
-      methodBestBlob: Blob | null = null,
-      methodBestLevels = 0
-
-    for (let i = 0; i < config.PNG_SEARCH_ITERATIONS; i++) {
-      const mid = Math.floor((lo + hi) / 2)
-      const dithered = ditherPixels(method, originalPixels, width, height, makeChannelQuantize(mid))
-      const blob = await encodePng(dithered, width, height)
-      if (blob.size <= targetSize) {
-        methodBestBlob = blob
-        methodBestLevels = mid
-        lo = mid + 1
-      } else {
-        hi = mid - 1
-      }
-    }
-
-    // Accept this method if it achieves strictly more levels, or ties (higher-quality method wins).
-    if (methodBestBlob && methodBestLevels >= bestLevels) {
-      bestBlob = methodBestBlob
-      bestLevels = methodBestLevels
-      bestMethod = method
-    }
-  }
-
-  logger.log(
-    `png compress: method=${bestMethod ?? 'none'} levels=${bestLevels}/${config.PNG_LEVELS_MAX} size=${bestBlob?.size ?? 0}/${targetSize}`,
-  )
-
-  // Fallback: minimum levels with FS dithering.
-  return (
-    bestBlob ??
-    encodePng(
-      ditherPixels(
-        'floyd-steinberg',
-        originalPixels,
-        width,
-        height,
-        makeChannelQuantize(config.PNG_LEVELS_MIN),
-      ),
-      width,
-      height,
-    )
-  )
-}
-
-/**
  * Compresses a JPG or WebP frame to fit within the target size.
  *
  * Strategy: for each of three dithering pre-processing approaches (none, plus
@@ -218,7 +150,7 @@ export async function compressPngToTarget(
  * @returns The best-quality Blob within the target size.
  */
 export async function compressRasterToTarget(
-  canvas: HTMLCanvasElement,
+  canvas: RasterCanvas,
   mimeType: string,
   targetSize: number,
 ): Promise<Blob> {
@@ -270,28 +202,29 @@ export async function compressRasterToTarget(
 }
 
 /**
- * Converts a raw PNG frame (exported from Figma) to the target format, applying
- * size compression and dithering if needed.
- *   - JPG/WebP: multi-candidate quality binary search (original + 3 dithering pre-processings).
- *   - PNG: multi-algorithm dithering + quantisation level binary search.
- * @param pngBytes - Raw PNG bytes from Figma export.
- * @param format - Target format: `"jpg"`, `"png"`, or `"webp"`.
- * @param limit - Maximum file size in bytes, or null for no limit (maximum quality).
- * @returns A Blob in the target format.
+ * Converts a raw Figma PNG to the requested format, respecting the byte limit.
+ * @param pngBytes - Original PNG bytes from Figma.
+ * @param format - Target format: JPG, PNG or WebP.
+ * @param limit - Maximum bytes, or null for no limit.
  */
 export async function convertFrame(
   pngBytes: Uint8Array,
   format: string,
   limit: number | null,
 ): Promise<Blob> {
-  const canvas = await pngBytesToCanvas(pngBytes)
+  if (format === 'png') return encodePngToLimit(pngBytes, limit)
 
-  if (format === 'png') {
-    return limit ? compressPngToTarget(canvas, limit) : canvasToBlob(canvas, 'image/png')
+  const canvas = await pngBytesToCanvas(pngBytes)
+  if (format === 'jpg') {
+    const context = canvas.getContext('2d')!
+    // Match Canvas JPEG's black matte when the frame has transparency.
+    context.globalCompositeOperation = 'destination-over'
+    context.fillStyle = '#000'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    return encodeJpegToLimit(context.getImageData(0, 0, canvas.width, canvas.height), limit)
   }
 
-  const mimeType = format === 'jpg' ? 'image/jpeg' : 'image/webp'
   return limit
-    ? compressRasterToTarget(canvas, mimeType, limit)
-    : canvasToBlob(canvas, mimeType, 1.0)
+    ? compressRasterToTarget(canvas, 'image/webp', limit)
+    : canvasToBlob(canvas, 'image/webp', 1)
 }
