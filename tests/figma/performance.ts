@@ -4,6 +4,7 @@ const FRAME_COUNT = 128
 const SCAN_BUDGET_MS = 10_000
 const EXPORT_BUDGET_MS = 120_000
 
+/** UI and host operations used to measure export performance. */
 interface PerformanceDriver {
   requestHost<Result>(event: string, reply: string): Promise<Result>
   waitFor<Result>(

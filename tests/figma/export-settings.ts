@@ -2,11 +2,13 @@ import JSZip from 'jszip'
 import { decodeFrames } from 'modern-gif'
 import type { ScenarioId } from './scenarios'
 
+/** Export settings scenario covered by this fixture. */
 type SettingsScenario = Extract<
   ScenarioId,
   'edit-size-limits' | 'export-one-platform' | 'configure-gif-delay'
 >
 
+/** Exported image and its expected metadata. */
 interface ImageFile {
   path: string
   width: number
@@ -14,6 +16,7 @@ interface ImageFile {
   format: string
 }
 
+/** UI operations used to verify export settings. */
 interface ExportSettingsDriver<Image extends ImageFile> {
   assert(condition: unknown, message: string): asserts condition
   findVisible<ElementType extends HTMLElement>(

@@ -58,6 +58,8 @@ Fold review fixes into the relevant commit when appropriate. Local `fixup!` comm
 
 Open a pull request against `main` using the [GitHub template](.github/PULL_REQUEST_TEMPLATE.md). Format the title like a commit header. A draft title may use the `Draft:` prefix. Explain what changed for the user, why, how you checked it and any migration steps. Include the commands a reviewer can repeat. Remove unused template prompts.
 
+Missing [required code documentation](docs/project-rules.md#required-code-documentation) blocks approval. Review new declarations and changed contracts; require fixes in the same pull request.
+
 Obtain authorization before pushing or opening the request. Wait for checks, address review comments and obtain the owner's decision before merging. Never commit secrets, private keys, credentials or local environment files.
 
 ## Reporting Bugs

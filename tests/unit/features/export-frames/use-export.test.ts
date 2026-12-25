@@ -6,6 +6,7 @@ import { act } from 'preact/test-utils'
 import type { ExportItem, TreeNode } from '../../../../src/entities/frame/model/types'
 import { useExport } from '../../../../src/features/export-frames/model/useExport'
 
+/** Message handler captured by the export hook test. */
 type Handler = (payload?: unknown) => unknown
 
 const transport = vi.hoisted(() => ({

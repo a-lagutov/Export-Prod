@@ -29,7 +29,7 @@ In a Git repository, check `git status --short --branch`, `git branch --show-cur
 
 1. For complex work, write a short plan with observable acceptance criteria. Identify affected components in [architecture](docs/architecture.md). Record significant decisions in an [architecture decision record](docs/decisions/0000-template.md).
 2. Start a behavior change with a failing test. Make the smallest change that passes, then refactor. Cover existing callers, stored data and public interfaces that could be affected.
-3. Follow the language's naming and documentation conventions. Document functions and explain non-obvious decisions close to the code.
+3. Follow the [required code documentation rules](docs/project-rules.md#required-code-documentation) for every new named function, method, class, and interface or protocol. Update documentation when a contract changes.
 4. Review the diff. Run `dev/check.sh` and the checks relevant to the change. Report the commands, results and any checks that still need a different environment. See [testing](docs/testing.md).
 5. Follow the project's [commit rules](CONTRIBUTING.md#commits). Keep the configured Git author and committer. Fix hook failures before committing.
 

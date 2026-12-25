@@ -7,10 +7,12 @@ private let pluginName = "Export Prod UI Tests"
 private let launchTimeout: TimeInterval = 30
 private let menuTimeout: TimeInterval = 8
 
+/// Failure reported by the Figma test launcher.
 private struct LaunchError: Error, CustomStringConvertible {
     let description: String
 }
 
+/// Expected Figma document and launcher options.
 private struct DesignTarget {
     let deepLink: URL
     let fileKey: String

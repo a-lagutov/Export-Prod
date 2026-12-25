@@ -24,6 +24,7 @@ const EXPECTED_IMAGES = [
   { path: 'Digital/Web/E2E GIF/64x48.gif', width: 64, height: 48, format: 'gif' },
 ] as const
 
+/** Image entry expected in the exported archive. */
 type ExpectedImage = (typeof EXPECTED_IMAGES)[number]
 
 /** Fails the current test step with the expected user-visible behavior. */

@@ -1,5 +1,6 @@
 import axe from 'axe-core'
 
+/** Result of a desktop verification stage. */
 type CompletedStage = { stage: string; error?: string }
 const DESKTOP_TIMEOUT_MS = 75_000
 

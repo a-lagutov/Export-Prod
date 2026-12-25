@@ -35,6 +35,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -42,4 +44,10 @@ jobs:
       - run: npm ci
         env:
           HUSKY: '0'
+      - name: Require documentation for new declarations
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node dev/check-docs.cjs "$PR_BASE_SHA" "$PR_HEAD_SHA"
       - run: bash dev/check.sh

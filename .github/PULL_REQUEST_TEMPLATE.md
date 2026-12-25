@@ -18,7 +18,7 @@
 - [ ] I verified the changed behavior and added or identified regression coverage where relevant.
 - [ ] I updated the documentation for changes to public interfaces or workflows.
 - [ ] I ran `dev/check.sh` and documented any remaining Figma checks.
-- [ ] I documented new functions and added JSDoc where required.
+- [ ] All new declarations and changed contracts follow the [required code documentation rules](https://github.com/a-lagutov/Export-Prod/blob/main/docs/project-rules.md#required-code-documentation), or this PR has none.
 
 ## Limitations and follow-up
 

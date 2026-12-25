@@ -19,6 +19,7 @@ const SCENARIOS = {
   'cancel-export': 'Отмена во время обработки',
 } as const
 
+/** Identifier from the fixed Figma scenario inventory. */
 export type ScenarioId = keyof typeof SCENARIOS
 
 const SCENARIO_IDS = Object.keys(SCENARIOS) as ScenarioId[]

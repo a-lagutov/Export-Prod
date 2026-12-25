@@ -13,6 +13,7 @@ function loadFigmaPackages(): Plugin {
   return {
     name: 'load-figma-packages',
     enforce: 'pre',
+    /** Normalizes published Figma package sources for Vite. */
     load(id) {
       if (
         !id.endsWith('.js') ||
