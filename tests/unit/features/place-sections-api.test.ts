@@ -2,9 +2,9 @@
  * Code-thread Place tab protocol (features/place-sections/api): get-sections, place-frames,
  * align-sections — driven through the real emit/on channel against the mock `figma`.
  */
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as config from '../../../src/shared/config'
-import { MSG_NO_FRAMES_SELECTED } from '../../../src/shared/config/strings'
+import { getI18n } from '../../../src/shared/i18n'
 import {
   createMockFigma,
   flushAsync,
@@ -80,14 +80,74 @@ describe('get-sections', () => {
   })
 })
 
+describe('convert-sections', () => {
+  it('round-trips creative sections without moving their content on the canvas', async () => {
+    const [format, unrelated] = harness.build([
+      section('GIF', [section('Social', [section('VK', [section('card', [frame(20, 10)])])])]),
+      section('Notes', [frame(10, 10)]),
+    ])
+    format.x = 450
+    const creative = format.children[0].children[0].children[0]
+    creative.y = 80
+    const content = creative.children[0]
+    const bounds = content.absoluteBoundingBox
+    const model = await import('../../../src/entities/frame/api')
+    model.setFlatSections(true)
+    harness.send('get-sections')
+    expect(harness.messagesNamed('sections-data').at(-1)?.[0]).toMatchObject({ canConvert: true })
+    harness.send('convert-sections', { language: 'en' })
+    expect(harness.page.children).toEqual([unrelated, creative])
+    expect(creative.name).toBe('GIF / Social / VK / card')
+    expect(content.absoluteBoundingBox).toEqual(bounds)
+    expect(model.scanPage().items[0].nodeIds).toEqual([content.id])
+    expect(harness.messagesNamed('sections-data').at(-1)?.[0]).not.toHaveProperty('canConvert')
+
+    model.setFlatSections(false)
+    harness.send('convert-sections', { language: 'en' })
+    expect(sectionPath(content)).toEqual(['GIF', 'Social', 'VK', 'card'])
+    expect(content.parent).toBe(creative)
+    expect(content.absoluteBoundingBox).toEqual(bounds)
+    expect(model.scanPage().items[0].nodeIds).toEqual([content.id])
+    expect(harness.figma.commitUndo).toHaveBeenCalledTimes(4)
+    expect(harness.figma.notify).toHaveBeenLastCalledWith('Sections converted')
+  })
+
+  it('keeps colliding paths and unrelated content intact', async () => {
+    const [format, flat] = harness.build([
+      section('JPG', [section('C', [section('P', [section('taken'), section('free'), frame(1, 1)])])]),
+      section('JPG / C / P / taken'),
+    ])
+    const platform = format.children[0].children[0]
+    const [taken, free, note] = platform.children
+    const model = await import('../../../src/entities/frame/api')
+    model.setFlatSections(true)
+    harness.send('convert-sections', {})
+    expect(harness.page.children).toEqual([format, flat, free])
+    expect(platform.children).toEqual([taken, note])
+    expect(harness.figma.notify).toHaveBeenLastCalledWith('Секции с совпадающими путями пропущены')
+    harness.send('convert-sections', {})
+    expect(harness.page.children).toEqual([format, flat, free])
+  })
+})
+
 describe('place-frames', () => {
   it('fails with a message when no frames are selected', async () => {
     harness.send('place-frames', TARGET)
     await flushAsync()
     expect(harness.messagesNamed('place-result')).toEqual([
-      [{ success: false, message: MSG_NO_FRAMES_SELECTED }],
+      [{ success: false, message: getI18n('ru').strings.organize.noFrames }],
     ])
     expect(harness.page.children).toHaveLength(0)
+  })
+
+  it('reports the placement result in English when requested by the interface', async () => {
+    const [frameToPlace] = harness.build([frame(200, 150)])
+    select(frameToPlace)
+    harness.send('place-frames', { ...TARGET, language: 'en' })
+    await flushAsync()
+    expect(harness.messagesNamed('place-result')).toEqual([
+      [{ success: true, message: '1 frame placed in JPG / Context / VK / card' }],
+    ])
   })
 
   it('creates the full hierarchy, uppercases the format and stacks frames vertically', async () => {
@@ -140,6 +200,34 @@ describe('place-frames', () => {
     const creative = harness.findByName('card')!
     expect(creative.children).toEqual([firstFrame, secondFrame])
     expect(secondFrame.y - (firstFrame.y + firstFrame.height)).toBe(config.FRAME_GAP)
+  })
+
+  it('places components and instances below existing components, copying selected instance descendants', async () => {
+    const [existing, parent, component, instance] = harness.build([
+      frame(300, 100, { type: 'COMPONENT' }),
+      frame(300, 250, { type: 'INSTANCE' }),
+      frame(300, 150, { type: 'COMPONENT' }),
+      frame(300, 200, { type: 'INSTANCE' }),
+    ])
+    const [wrapper] = harness.build([frame(300, 250)], parent)
+    const spec = frame(311, 400, { type: 'INSTANCE' })
+    const [nested] = harness.build([spec], wrapper)
+    const clone = vi.fn(() => harness.build([spec])[0])
+    Object.assign(nested, { clone })
+    select(existing)
+    harness.send('place-frames', TARGET)
+    select(component, instance, nested)
+    harness.send('place-frames', TARGET)
+    await flushAsync()
+
+    const creative = harness.findByName('card')!
+    const copy = clone.mock.results[0]?.value
+    expect(creative.children).toEqual([existing, component, instance, copy])
+    expect(component.y - (existing.y + existing.height)).toBe(config.FRAME_GAP)
+    expect(nested.parent).toBe(wrapper)
+    expect(harness.messagesNamed('scan-result').at(-1)?.[0]).toMatchObject({
+      items: [existing, component, instance, copy].map((node) => ({ nodeIds: [node.id] })),
+    })
   })
 
   it('places a new format section FORMAT_SECTION_GAP to the right of existing ones', async () => {
@@ -284,14 +372,14 @@ describe('align-sections', () => {
     expect(ten.x - (two.x + two.width)).toBe(config.ALIGN_GAP)
   })
 
-  it('centres format sections on the viewport, top-aligned, and selects them', () => {
+  it('normalizes format names, centres and selects the format sections', () => {
     harness.figma.viewport.center = { x: 10_000, y: 20_000 }
     const formats = harness.build([
-      section('JPG', [section('C', [section('P', [section('cr', [frame(10, 10)])])])], {
+      section(' jpg ', [section('C', [section('P', [section('cr', [frame(10, 10)])])])], {
         x: 0,
         y: 300,
       }),
-      section('PNG', [section('C', [section('P', [section('cr', [frame(10, 10)])])])], {
+      section('pNg', [section('C', [section('P', [section('cr', [frame(10, 10)])])])], {
         x: 900,
         y: 0,
       }),
@@ -301,6 +389,7 @@ describe('align-sections', () => {
     harness.send('align-sections')
 
     const [jpg, png, notes] = formats
+    expect([jpg.name, png.name, notes.name]).toEqual(['JPG', 'PNG', 'Notes'])
     expect(jpg.y).toBe(png.y)
     expect(png.x - (jpg.x + jpg.width)).toBe(config.ALIGN_FORMAT_GAP)
     const centreX = (jpg.x + png.x + png.width) / 2

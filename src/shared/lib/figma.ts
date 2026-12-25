@@ -16,15 +16,14 @@ export function isFrame(node: SceneNode): node is FrameNode {
   return node.type === 'FRAME'
 }
 
+export type ExportableNode = FrameNode | ComponentNode | InstanceNode
+
 /**
- * Returns true if the given scene node can be exported as a raster image.
- * Accepts FRAME, COMPONENT, and INSTANCE — all three have dimensions and support exportAsync.
- * @param node
+ * Checks whether a node can be used as a creative or GIF slide.
+ * @param node - Node to test.
  */
-export function isExportableNode(
-  node: SceneNode,
-): node is FrameNode | ComponentNode | InstanceNode {
-  return node.type === 'FRAME' || node.type === 'COMPONENT' || node.type === 'INSTANCE'
+export function isExportableNode(node: BaseNode | null): node is ExportableNode {
+  return node?.type === 'FRAME' || node?.type === 'COMPONENT' || node?.type === 'INSTANCE'
 }
 
 /**

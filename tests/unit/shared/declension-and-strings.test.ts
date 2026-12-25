@@ -1,19 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { declension } from '../../../src/shared/lib/declension'
-import {
-  DECLENSION_FILE,
-  exportBtnLabel,
-  placeBtnLabel,
-  placeResultMessage,
-  progressGif,
-  progressProcessing,
-  selectedFramesLabel,
-  tooltipExportFormat,
-  tooltipExportPlatform,
-} from '../../../src/shared/config/strings'
+import { getI18n } from '../../../src/shared/i18n'
+
+const { messages, plurals } = getI18n('ru')
 
 describe('declension', () => {
-  const fileForm = (count: number) => declension(count, ...DECLENSION_FILE)
+  const fileForm = (count: number) => declension(count, 'файл', 'файла', 'файлов')
 
   it.each([
     [1, 'файл'],
@@ -46,46 +38,55 @@ describe('declension', () => {
 
 describe('UI string templates', () => {
   it('exportBtnLabel declines "файл"', () => {
-    expect(exportBtnLabel(1)).toBe('Экспорт · 1 файл')
-    expect(exportBtnLabel(3)).toBe('Экспорт · 3 файла')
-    expect(exportBtnLabel(42)).toBe('Экспорт · 42 файла')
-    expect(exportBtnLabel(15)).toBe('Экспорт · 15 файлов')
+    expect(plurals.exportFiles(1)).toBe('Экспорт · 1 файл')
+    expect(plurals.exportFiles(3)).toBe('Экспорт · 3 файла')
+    expect(plurals.exportFiles(42)).toBe('Экспорт · 42 файла')
+    expect(plurals.exportFiles(15)).toBe('Экспорт · 15 файлов')
   })
 
-  it('placeBtnLabel and selectedFramesLabel decline "фрейм"', () => {
-    expect(placeBtnLabel(1)).toBe('Поместить 1 фрейм в секции')
-    expect(placeBtnLabel(5)).toBe('Поместить 5 фреймов в секции')
-    expect(selectedFramesLabel(2)).toBe('Выделено 2 фрейма на странице')
+  it('placement labels decline "фрейм"', () => {
+    expect(plurals.placeFrames(1)).toBe('Поместить 1 фрейм в секции')
+    expect(plurals.placeFrames(5)).toBe('Поместить 5 фреймов в секции')
   })
 
   it('progressProcessing shows a 1-based index', () => {
-    expect(progressProcessing(0, 3, 'JPG/a/b/c/1x1.jpg')).toBe('Обработка 1/3: JPG/a/b/c/1x1.jpg')
+    expect(messages.processing({ index: 0, total: 3, path: 'JPG/a/b/c/1x1.jpg' })).toBe(
+      'Обработка 1/3: JPG/a/b/c/1x1.jpg',
+    )
   })
 
-  it('identifies the GIF progress item and format/platform actions', () => {
-    expect(progressGif(1, 3, 'GIF/a/b/c/1x1.gif')).toBe('Сборка GIF 2/3: GIF/a/b/c/1x1.gif')
-    expect(tooltipExportFormat('PNG')).toBe('Экспортировать только PNG')
-    expect(tooltipExportPlatform('WEBP', 'Web')).toBe('Экспортировать WEBP / Web')
+  it('identifies the current GIF progress item', () => {
+    expect(messages.assemblingGif({ index: 1, total: 3, path: 'GIF/a/b/c/1x1.gif' })).toBe(
+      'Сборка GIF 2/3: GIF/a/b/c/1x1.gif',
+    )
   })
 
   it('placeResultMessage handles 1, 2–4 and 5–20', () => {
-    expect(placeResultMessage(1, 'JPG', 'Ch', 'VK', 'cr')).toBe(
+    expect(plurals.placedFrames(1, 'JPG / Ch / VK / cr')).toBe(
       '1 фрейм помещён в JPG / Ch / VK / cr',
     )
-    expect(placeResultMessage(3, 'JPG', 'Ch', 'VK', 'cr')).toBe(
+    expect(plurals.placedFrames(3, 'JPG / Ch / VK / cr')).toBe(
       '3 фрейма помещено в JPG / Ch / VK / cr',
     )
-    expect(placeResultMessage(11, 'JPG', 'Ch', 'VK', 'cr')).toBe(
+    expect(plurals.placedFrames(11, 'JPG / Ch / VK / cr')).toBe(
       '11 фреймов помещено в JPG / Ch / VK / cr',
     )
   })
 
   it('placeResultMessage declines counts above 20 like declension()', () => {
-    expect(placeResultMessage(21, 'JPG', 'Ch', 'VK', 'cr')).toBe(
+    expect(plurals.placedFrames(21, 'JPG / Ch / VK / cr')).toBe(
       '21 фрейм помещён в JPG / Ch / VK / cr',
     )
-    expect(placeResultMessage(22, 'JPG', 'Ch', 'VK', 'cr')).toBe(
+    expect(plurals.placedFrames(22, 'JPG / Ch / VK / cr')).toBe(
       '22 фрейма помещено в JPG / Ch / VK / cr',
     )
   })
+})
+
+it('uses English plural rules independently from Russian', () => {
+  const english = getI18n('en').plurals
+  expect([0, 1, 21].map(english.files)).toEqual(['0 files', '1 file', '21 files'])
+  expect(english.placedFrames(21, 'JPG / Ch / VK / cr')).toBe(
+    '21 frames placed in JPG / Ch / VK / cr',
+  )
 })

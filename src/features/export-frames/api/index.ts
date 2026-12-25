@@ -1,14 +1,21 @@
 import { emit, on } from '@create-figma-plugin/utilities'
 import {
   scanPage,
-  getSectionsHierarchy,
+  getSectionsData,
   updateExportItems,
   exportItems,
 } from '../../../entities/frame/api'
-import type { ExportItem } from '../../../entities/frame/model/types'
+import {
+  exportTargetKey,
+  exportItemChannel,
+  type ExportItem,
+  type ExportTarget,
+} from '../../../entities/frame/model/types'
 import * as config from '../../../shared/config'
+import { isExportableNode, type ExportableNode } from '../../../shared/lib/figma'
 
 export let isExporting = false
+let exportRevision = 0
 
 /**
  * Forwards a log message from the code thread to the UI thread via the `code-log` message.
@@ -37,21 +44,29 @@ function isOnCurrentPage(node: BaseNode): boolean {
 /**
  * Exports the frame at the given index from the current export queue and emits the result to the UI thread.
  * For GIF items, exports all slide frames and emits `gif-data`; for others, emits `frame-data`.
- * @param index - Zero-based index into the `exportItems` array.
+ * @param index - Zero-based index into the active queue.
+ * @param queue - Items for this export run.
  */
-async function sendFrame(index: number): Promise<void> {
-  const item = exportItems[index]
-  const total = exportItems.length
-  const exportSettings: ExportSettings = {
+async function sendFrame(index: number, queue: ExportItem[]): Promise<void> {
+  const revision = exportRevision
+  const item = queue[index]
+  const total = queue.length
+  const exportSettings: ExportSettingsImage = {
     format: 'PNG',
     constraint: { type: 'SCALE', value: config.EXPORT_SCALE },
   }
 
   if (item.format === 'gif') {
+    const gifSettings: ExportSettingsImage = {
+      ...exportSettings,
+      constraint: { type: 'SCALE', value: 2 },
+      colorProfile: 'SRGB',
+    }
     const framesData: Uint8Array[] = []
     for (const nodeId of item.nodeIds) {
-      const node = (await figma.getNodeByIdAsync(nodeId)) as FrameNode
-      const bytes = await node.exportAsync(exportSettings)
+      const node = (await figma.getNodeByIdAsync(nodeId)) as ExportableNode
+      const bytes = await node.exportAsync(gifSettings)
+      if (revision !== exportRevision) return
       framesData.push(bytes)
     }
     emit('gif-data', {
@@ -60,12 +75,14 @@ async function sendFrame(index: number): Promise<void> {
       path: item.path,
       frames: framesData,
       platformName: item.platformName,
+      channelName: exportItemChannel(item),
       width: item.width,
       height: item.height,
     })
   } else {
-    const node = (await figma.getNodeByIdAsync(item.nodeIds[0])) as FrameNode
+    const node = (await figma.getNodeByIdAsync(item.nodeIds[0])) as ExportableNode
     const pngBytes = await node.exportAsync(exportSettings)
+    if (revision !== exportRevision) return
     emit('frame-data', {
       index,
       total,
@@ -73,6 +90,7 @@ async function sendFrame(index: number): Promise<void> {
       format: item.format,
       pngBytes,
       platformName: item.platformName,
+      channelName: exportItemChannel(item),
       width: item.width,
       height: item.height,
     })
@@ -81,14 +99,24 @@ async function sendFrame(index: number): Promise<void> {
 
 /**
  * Registers all code-thread message handlers for the export feature:
- * `scan`, `rename-frames`, `start-export`, `request-frame`.
+ * `scan`, `rename-frames`, `start-export`, `request-frame`, and `cancel-export`.
  * Also sets up a debounced `documentchange` listener for auto-rescanning on page edits.
  */
 export function register(): void {
+  // Keep the selected queue stable across scans from page changes and other tabs.
+  let activeQueue: ExportItem[] | null = null
+
   on('scan', () => {
     const result = scanPage()
     updateExportItems(result.items)
     emit('scan-result', { tree: result.tree, items: result.items })
+  })
+
+  on('cancel-export', () => {
+    // Invalidate pending Figma calls before a layout change can replace the queue.
+    exportRevision += 1
+    isExporting = false
+    activeQueue = null
   })
 
   on(
@@ -96,57 +124,75 @@ export function register(): void {
     async ({
       filterFormat,
       filterPlatform,
+      targets,
     }: {
       filterFormat?: string
       filterPlatform?: string
+      targets?: ExportTarget[]
     }) => {
       codeLog('rename-frames received', {
         filterFormat,
         filterPlatform,
+        targets,
         exportItemsCount: exportItems.length,
       })
       isExporting = true
+      const revision = ++exportRevision
+      const page = figma.currentPage
       const fmtLower = filterFormat?.toLowerCase()
-      for (const item of exportItems) {
+      const checkedKeys = targets && new Set(targets.map(exportTargetKey))
+      /**
+       * Matches each export item against the requested format, channel and platform.
+       * @param item
+       */
+      const isRequested = (item: ExportItem) =>
+        checkedKeys
+          ? checkedKeys.has(exportTargetKey({ ...item, channelName: exportItemChannel(item) })) ||
+            checkedKeys.has(exportTargetKey({ ...item, channelName: undefined }))
+          : (!fmtLower || item.format === fmtLower) &&
+            (!filterPlatform || item.platformName === filterPlatform)
+      const { items: scannedItems } = scanPage(page)
+      for (const item of scannedItems) {
+        if (checkedKeys && !isRequested(item)) continue
         for (const nodeId of item.nodeIds) {
           const node = await figma.getNodeByIdAsync(nodeId)
-          if (node && node.type === 'FRAME') {
-            const frameName = `${Math.round((node as FrameNode).width)}x${Math.round((node as FrameNode).height)}`
-            node.name = frameName
+          if (revision !== exportRevision) return
+          if (isExportableNode(node)) {
+            node.name = `${Math.round(node.width)}x${Math.round(node.height)}`
           }
         }
       }
-      const result = scanPage()
-      let filtered: ExportItem[] = result.items
-      if (fmtLower || filterPlatform) {
-        filtered = result.items.filter(
-          (item) =>
-            (!fmtLower || item.format === fmtLower) &&
-            (!filterPlatform || item.platformName === filterPlatform),
-        )
+      const result = scanPage(page)
+      activeQueue = result.items.filter(isRequested)
+      if (figma.currentPage.id === page.id) {
+        updateExportItems(activeQueue)
+        emit('scan-result', { tree: result.tree, items: result.items })
       }
-      updateExportItems(filtered)
-      emit('scan-result', { tree: result.tree, items: result.items })
-      codeLog('rename-done emitted', { exportItemsCount: exportItems.length })
+      codeLog('rename-done emitted', { exportItemsCount: activeQueue.length })
       emit('rename-done')
     },
   )
 
   on('start-export', async () => {
-    codeLog('start-export received', { exportItemsCount: exportItems.length })
-    if (exportItems.length > 0) {
-      await sendFrame(0)
+    const queue = activeQueue ?? exportItems
+    codeLog('start-export received', { exportItemsCount: queue.length })
+    if (queue.length > 0) {
+      await sendFrame(0, queue)
     } else {
+      isExporting = false
+      activeQueue = null
       codeLog('start-export: no items, emitting export-complete')
       emit('export-complete')
     }
   })
 
   on('request-frame', async ({ index }: { index: number }) => {
-    if (index < exportItems.length) {
-      await sendFrame(index)
+    const queue = activeQueue ?? exportItems
+    if (index < queue.length) {
+      await sendFrame(index, queue)
     } else {
       isExporting = false
+      activeQueue = null
       emit('export-complete')
     }
   })
@@ -168,7 +214,7 @@ export function register(): void {
         const result = scanPage()
         updateExportItems(result.items)
         emit('scan-result', { tree: result.tree, items: result.items })
-        emit('sections-data', { sections: getSectionsHierarchy() })
+        emit('sections-data', getSectionsData())
       }, config.RESCAN_DEBOUNCE_MS)
     })
   })()

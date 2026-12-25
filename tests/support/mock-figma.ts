@@ -89,6 +89,12 @@ export class MockNode {
     this.children.push(child)
   }
 
+  /** Detaches the node from its parent. */
+  remove(): void {
+    if (this.parent) this.parent.children = this.parent.children.filter((node) => node !== this)
+    this.parent = null
+  }
+
   /**
    * Resizes the node without applying constraints (SectionNode API).
    * @param width - New width.
@@ -179,6 +185,8 @@ export interface MockFigmaApi {
     scrollAndZoomIntoView: ReturnType<typeof vi.fn>
   }
   showUI: ReturnType<typeof vi.fn>
+  commitUndo: ReturnType<typeof vi.fn>
+  notify: ReturnType<typeof vi.fn>
   on: (event: string, handler: (payload: unknown) => void) => void
   createSection: () => MockNode
   getNodeByIdAsync: (id: string) => Promise<MockNode | null>
@@ -230,6 +238,8 @@ export function createMockFigma(): MockFigmaHarness {
       scrollAndZoomIntoView: vi.fn(),
     },
     showUI: vi.fn(),
+    commitUndo: vi.fn(),
+    notify: vi.fn(),
     on: (event, handler) => {
       if (!eventHandlers.has(event)) eventHandlers.set(event, [])
       eventHandlers.get(event)!.push(handler)

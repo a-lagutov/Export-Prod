@@ -5,7 +5,7 @@
  * @param few - Form for 2–4 (e.g. "файла").
  * @param many - Form for 5+ and teens (e.g. "файлов").
  */
-export function declension(n: number, one: string, few: string, many: string): string {
+export function declension<Form extends string>(n: number, one: Form, few: Form, many: Form): Form {
   const abs = Math.abs(n) % 100
   const lastDigit = abs % 10
   if (abs > 10 && abs < 20) return many
