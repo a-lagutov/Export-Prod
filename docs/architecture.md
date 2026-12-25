@@ -27,6 +27,14 @@ uses library buttons, text fields, numeric inputs, segmented controls and
 icons. Extend these components with local wrappers when the interaction
 needs additional behavior.
 
+## Section layouts
+
+Nested pages group creatives by format, channel, platform, and creative. A flat
+page stores each creative in a top-level `FORMAT/Channel/Platform/Creative`
+section. Both layouts feed the same export hierarchy. Flat paths must have four
+nonempty segments; conversion leaves ambiguous sections and nonempty parents
+in place. An active export keeps its original queue when the page is rescanned.
+
 ## Resize and export encoding
 
 The plugin UI sends raster buffers to an embedded worker and receives a Blob for

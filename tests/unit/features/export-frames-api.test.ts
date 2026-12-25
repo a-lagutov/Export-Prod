@@ -9,6 +9,7 @@ import {
   flushAsync,
   frame,
   loadCodeThread,
+  MockNode,
   section,
   type MockFigmaHarness,
 } from '../../support/mock-figma'
@@ -88,6 +89,30 @@ describe('rename-frames', () => {
     expect(frameApi.exportItems).toHaveLength(4)
   })
 
+  it('renames and exports components and instances from creative sections', async () => {
+    const [format] = harness.build([
+      section('PNG', [section('C', [section('P', [section('cr', [
+        frame(311, 400, { name: 'component', type: 'COMPONENT' }),
+        frame(300, 250, { name: 'instance', type: 'INSTANCE' }),
+      ])])])]),
+    ])
+    const [component, instance] = format.children[0].children[0].children[0].children
+    harness.send('rename-frames', {})
+    await flushAsync()
+    expect([component.name, instance.name]).toEqual(['311x400', '300x250'])
+
+    harness.send('start-export')
+    await flushAsync()
+    harness.send('request-frame', { index: 1 })
+    await flushAsync()
+    expect(harness.messagesNamed('frame-data').map(([data]) => data)).toMatchObject([
+      { path: 'PNG/C/P/cr/311x400.png' },
+      { path: 'PNG/C/P/cr/300x250.png' },
+    ])
+    expect(component.exportCalls).toHaveLength(1)
+    expect(instance.exportCalls).toHaveLength(1)
+  })
+
   it.each([
     [{ filterFormat: 'JPG' }, ['jpg', 'jpg', 'jpg']],
     [{ filterPlatform: 'VK' }, ['jpg', 'jpg', 'gif']],
@@ -102,6 +127,74 @@ describe('rename-frames', () => {
     expect(frameApi.exportItems.map((item) => item.format)).toEqual(formats)
     const lastScan = harness.messagesNamed('scan-result').pop() as [{ items: unknown[] }]
     expect(lastScan[0].items).toHaveLength(4)
+  })
+
+  it('exports checked format and platform pairs without including unchecked cross-pairs', async () => {
+    buildTypicalPage()
+    harness.send('scan')
+    harness.send('rename-frames', {
+      targets: [
+        { format: 'jpg', platformName: 'TG' },
+        { format: 'gif', platformName: 'VK' },
+      ],
+    })
+    await flushAsync()
+
+    expect(harness.findByName('old-name-a')).toBeDefined()
+    const lastScan = harness.messagesNamed('scan-result').at(-1)?.[0]
+    expect(lastScan).toMatchObject({ items: expect.any(Array) })
+    expect((lastScan as { items: unknown[] }).items).toHaveLength(4)
+
+    harness.send('scan')
+    harness.send('start-export')
+    await flushAsync()
+    expect(harness.messagesNamed('frame-data').at(-1)?.[0]).toMatchObject({
+      format: 'jpg',
+      platformName: 'TG',
+      total: 2,
+    })
+    harness.send('request-frame', { index: 1 })
+    await flushAsync()
+    expect(harness.messagesNamed('gif-data').at(-1)?.[0]).toMatchObject({ platformName: 'VK' })
+  })
+
+  it('exports a platform only from the requested channel', async () => {
+    buildTypicalPage()
+    harness.build([
+      section('JPG', [section('Other', [section('VK', [section('card', [frame(25, 30)])])])]),
+    ])
+    harness.send('rename-frames', {
+      targets: [{ format: 'jpg', channelName: 'Other', platformName: 'VK' }],
+    })
+    await flushAsync()
+    harness.send('start-export')
+    await flushAsync()
+    expect(harness.messagesNamed('frame-data').at(-1)?.[0]).toMatchObject({
+      channelName: 'Other',
+      platformName: 'VK',
+      total: 1,
+    })
+  })
+
+  it('exports from the originating page if the user switches pages during renaming', async () => {
+    buildTypicalPage()
+    const otherPage = new MockNode('0:2', 'PAGE', 'Other page')
+    harness.build(
+      [section('JPG', [section('Other', [section('VK', [section('card', [frame(25, 30)])])])])],
+      otherPage,
+    )
+    harness.send('scan')
+    harness.send('rename-frames', { targets: [{ format: 'jpg', platformName: 'VK' }] })
+    harness.figma.currentPage = otherPage
+    await flushAsync()
+
+    harness.send('scan')
+    harness.send('start-export')
+    await flushAsync()
+    expect(harness.messagesNamed('frame-data').at(-1)?.[0]).toMatchObject({
+      path: 'JPG/Context/VK/card/300x250.jpg',
+      total: 2,
+    })
   })
 })
 
@@ -139,6 +232,8 @@ describe('start-export / request-frame', () => {
 
   it('sends all GIF slides left-to-right in one gif-data message', async () => {
     buildTypicalPage()
+    const slides = harness.findByName('anim')!.children
+    const exports = slides.map((node) => vi.spyOn(node, 'exportAsync'))
     harness.send('scan')
     const gifIndex = frameApi.exportItems.findIndex((item) => item.format === 'gif')
 
@@ -151,6 +246,13 @@ describe('start-export / request-frame', () => {
     expect((gif.frames as Uint8Array[]).map((bytes) => new TextDecoder().decode(bytes))).toEqual(
       leftFirst.map((node) => `PNG:${node.id}`),
     )
+    for (const exportSlide of exports) {
+      expect(exportSlide).toHaveBeenCalledWith({
+        format: 'PNG',
+        constraint: { type: 'SCALE', value: 2 },
+        colorProfile: 'SRGB',
+      })
+    }
     expect(gif).toMatchObject({ path: 'GIF/Context/VK/anim/100x50.gif', width: 100, height: 50 })
   })
 

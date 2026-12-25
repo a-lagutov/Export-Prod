@@ -119,17 +119,18 @@ describe('flattenToRows', () => {
     expect(rows).toHaveLength(3)
     expect(rows[0]).toEqual({
       key: '300x250.jpg_jpg',
+      path: 'JPG/Context/VK/1234-card/300x250.jpg',
       formatTag: 'jpg',
       channel: 'Context',
       platform: 'VK',
       creative: '1234-card',
       frameName: '300x250',
-      gifFrameInfo: undefined,
+      gifFrameCount: undefined,
     })
   })
 
   it('extracts GIF frame count only for GIF rows', () => {
-    expect(rows[2].gifFrameInfo).toBe('(3 frames)')
+    expect(rows[2].gifFrameCount).toBe(3)
     expect(rows[2].frameName).toBe('1080x1920')
   })
 })

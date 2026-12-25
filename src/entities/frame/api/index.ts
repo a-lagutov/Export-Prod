@@ -2,168 +2,260 @@ import type { TreeNode, ExportItem, SectionFormat } from '../model/types'
 import { isSection, isExportableNode } from '../../../shared/lib/figma'
 import { FORMATS } from '../../../shared/config'
 
-// Shared export queue — written by export + place features, read by export feature
-export let exportItems: ExportItem[] = []
+/** Logical section group shared by the flat and nested scanners. */
+interface SectionGroup {
+  name: string
+  children: SectionGroup[]
+  sections: SectionNode[]
+}
 
-/**
- * Replaces the shared export queue with a new list of items.
- * @param items
+export let exportItems: ExportItem[] = []
+export let flatSectionsEnabled = false
+
+/** Updates the export queue.
+ * @param items - Scanned files in export order.
  */
 export function updateExportItems(items: ExportItem[]): void {
   exportItems = items
 }
 
-/**
- * Scans the current Figma page for the 4-level section hierarchy (Format → Channel → Platform → Creative)
- * and builds both the UI tree and the flat export queue.
- * GIF frames at the same Y position are grouped into one animation entry sorted left-to-right by X.
- * @returns An object with `tree` (for the UI) and `items` (for export processing).
+/** Selects the section layout for this plugin session.
+ * @param enabled - Whether to read paths from top-level section names.
  */
-export function scanPage(): { tree: TreeNode[]; items: ExportItem[] } {
-  const tree: TreeNode[] = []
-  const items: ExportItem[] = []
+export function setFlatSections(enabled: boolean): void {
+  flatSectionsEnabled = enabled
+}
 
-  for (const topChild of figma.currentPage.children) {
-    if (!isSection(topChild)) continue
-    const formatName = topChild.name.trim().toUpperCase()
-    const format = FORMATS.find((f) => f === formatName.toLowerCase())
-    if (!format) continue
+/** Resolves a supported format name regardless of case and surrounding whitespace.
+ * @param name - Format segment.
+ * @returns Lowercase format, if recognized.
+ */
+function getFormat(name: string): ExportItem['format'] | undefined {
+  return FORMATS.find((format) => format === name.trim().toLowerCase())
+}
 
-    const formatTree: TreeNode = { name: topChild.name, type: 'format', children: [] }
+/** Parses a top-level section name into its four ZIP path segments.
+ * @param name - Figma section name.
+ * @returns Format, channel, platform and creative, or null for an invalid path.
+ */
+export function parseFlatSectionPath(name: string): [string, string, string, string] | null {
+  const parts = name.split('/').map((part) => part.trim())
+  if (
+    parts.length !== 4 ||
+    parts.some((part) => !part || part === '.' || part === '..' || part.includes('\\'))
+  ) {
+    return null
+  }
+  const [formatName, channel, platform, creative] = parts
+  const format = getFormat(formatName)
+  return format ? [format.toUpperCase(), channel, platform, creative] : null
+}
 
-    for (const channelNode of topChild.children) {
-      if (!isSection(channelNode)) continue
-      const channelTree: TreeNode = { name: channelNode.name, type: 'channel', children: [] }
+/** Lists recognized flat sections.
+ * @param page - Page to read.
+ * @returns Page-level sections with their normalized paths.
+ */
+export function getFlatSections(page = figma.currentPage) {
+  return page.children.filter(isSection).flatMap((section) => {
+    const path = parseFlatSectionPath(section.name)
+    return path ? [{ section, path }] : []
+  })
+}
 
-      for (const platformNode of channelNode.children) {
-        if (!isSection(platformNode)) continue
-        const platformTree: TreeNode = { name: platformNode.name, type: 'platform', children: [] }
+/** Lists creative sections in a valid four-level tree, regardless of the active layout.
+ * @param page - Page to read.
+ */
+export function getNestedCreativeSections(page = figma.currentPage) {
+  return page.children
+    .filter(isSection)
+    .filter((section) => getFormat(section.name))
+    .flatMap((format) =>
+      format.children.filter(isSection).flatMap((channel) =>
+        channel.children.filter(isSection).flatMap((platform) =>
+          platform.children.filter(isSection).flatMap((section) => {
+            const path = parseFlatSectionPath(
+              [format, channel, platform, section].map((part) => part.name).join('/'),
+            )
+            return path ? [{ section, path }] : []
+          }),
+        ),
+      ),
+    )
+}
 
-        for (const creativeNode of platformNode.children) {
-          if (!isSection(creativeNode)) continue
-          const creativeTree: TreeNode = { name: creativeNode.name, type: 'creative', children: [] }
+/** Builds the Organizer snapshot and advertises sections in the opposite layout. */
+export function getSectionsData() {
+  const opposite = flatSectionsEnabled ? getNestedCreativeSections() : getFlatSections()
+  return { sections: getSectionsHierarchy(), ...(opposite.length > 0 ? { canConvert: true } : {}) }
+}
 
-          const frames = creativeNode.children.filter(isExportableNode)
+/** Reads the physical section tree through the creative level.
+ * @param section - Current section.
+ * @param depth - Remaining levels before reaching a creative.
+ * @returns Group at the current level.
+ */
+function readNestedGroup(section: SectionNode, depth: number): SectionGroup {
+  return {
+    name: section.name,
+    children:
+      depth > 0
+        ? section.children.filter(isSection).map((child) => readNestedGroup(child, depth - 1))
+        : [],
+    sections: depth === 0 ? [section] : [],
+  }
+}
 
-          if (format === 'gif') {
-            // Group frames by name + y position
-            const groups = new Map<string, (FrameNode | ComponentNode | InstanceNode)[]>()
-            for (const frame of frames) {
-              const key = `${frame.name}_y${Math.round(frame.y)}`
-              if (!groups.has(key)) groups.set(key, [])
-              groups.get(key)!.push(frame)
-            }
+/** Builds the logical export hierarchy for the selected layout.
+ * @param page - Page holding the sections.
+ * @returns Format groups in page order.
+ */
+function readSectionGroups(page: PageNode): SectionGroup[] {
+  if (!flatSectionsEnabled) {
+    return page.children
+      .filter(isSection)
+      .filter((section) => getFormat(section.name))
+      .map((section) => readNestedGroup(section, 3))
+  }
 
-            const sizeCount = new Map<string, number>()
-            for (const [, groupFrames] of groups) {
-              // Sort by x position (left to right)
-              groupFrames.sort((a, b) => a.x - b.x)
-              const w = groupFrames[0].width
-              const h = groupFrames[0].height
-              // Round like the raster branch: Figma floats (e.g. 240.00001525878906) must not leak into file names
-              const sizeKey = `${Math.round(w)}x${Math.round(h)}`
-              const count = (sizeCount.get(sizeKey) || 0) + 1
-              sizeCount.set(sizeKey, count)
-              const suffix = count > 1 ? `_${count}` : ''
-              const fileName = `${sizeKey}${suffix}.gif`
-              const path = `${topChild.name}/${channelNode.name}/${platformNode.name}/${creativeNode.name}/${fileName}`
-
-              items.push({
-                path,
-                format: 'gif',
-                nodeIds: groupFrames.map((f) => f.id),
-                platformName: platformNode.name,
-                width: w,
-                height: h,
-              })
-
-              creativeTree.children!.push({
-                name: fileName,
-                type: 'frame',
-                size: `${w}x${h} (${groupFrames.length} frames)`,
-              })
-            }
-          } else {
-            const sizeCount = new Map<string, number>()
-            for (const frame of frames) {
-              const sizeKey = `${Math.round(frame.width)}x${Math.round(frame.height)}`
-              const count = (sizeCount.get(sizeKey) || 0) + 1
-              sizeCount.set(sizeKey, count)
-              const suffix = count > 1 ? `_${count}` : ''
-              const ext = format
-              const fileName = `${sizeKey}${suffix}.${ext}`
-              const path = `${topChild.name}/${channelNode.name}/${platformNode.name}/${creativeNode.name}/${fileName}`
-
-              items.push({
-                path,
-                format,
-                nodeIds: [frame.id],
-                platformName: platformNode.name,
-                width: frame.width,
-                height: frame.height,
-              })
-
-              creativeTree.children!.push({
-                name: fileName,
-                type: 'frame',
-                size: sizeKey,
-              })
-            }
-          }
-
-          if (creativeTree.children!.length > 0) {
-            platformTree.children!.push(creativeTree)
-          }
-        }
-        if (platformTree.children!.length > 0) {
-          channelTree.children!.push(platformTree)
-        }
+  const formats: SectionGroup[] = []
+  for (const { section, path } of getFlatSections(page)) {
+    let siblings = formats
+    for (const [index, name] of path.entries()) {
+      let group = siblings.find((candidate) => candidate.name === name)
+      if (!group) {
+        group = { name, children: [], sections: [] }
+        siblings.push(group)
       }
-      if (channelTree.children!.length > 0) {
-        formatTree.children!.push(channelTree)
-      }
-    }
-    if (formatTree.children!.length > 0) {
-      tree.push(formatTree)
+      if (index === path.length - 1) group.sections.push(section)
+      siblings = group.children
     }
   }
+  return formats
+}
+
+/** Groups local GIF slides by row and name.
+ * @param section - Physical section containing the frames.
+ * @param format - Output format for its frames.
+ * @returns One group per export file.
+ */
+function collectFrameGroups(section: SectionNode, format: ExportItem['format']) {
+  const frames = section.children.filter(isExportableNode)
+  if (format !== 'gif') return frames.map((frame) => [frame])
+
+  const groups = new Map<string, typeof frames>()
+  for (const frame of frames) {
+    const key = `${frame.name}_y${Math.round(frame.y)}`
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key)!.push(frame)
+  }
+  return [...groups.values()].map((group) => group.sort((left, right) => left.x - right.x))
+}
+
+/** Builds the UI tree and export queue from the selected section layout.
+ * @param page - Page to scan. An export keeps using its originating page.
+ * @returns Pruned display tree and ordered export items.
+ */
+export function scanPage(page = figma.currentPage): { tree: TreeNode[]; items: ExportItem[] } {
+  const items: ExportItem[] = []
+
+  /** Scans a creative, sharing file suffixes across physical sections with the same path.
+   * @param creative - Group of physical sections for the creative.
+   * @param format - Output format.
+   * @param channelName - Channel for selection and limits.
+   * @param platformName - Platform limit key.
+   * @param parentPath - ZIP path through the platform level.
+   * @returns Creative tree with one child per output file.
+   */
+  function scanCreative(
+    creative: SectionGroup,
+    format: ExportItem['format'],
+    channelName: string,
+    platformName: string,
+    parentPath: string,
+  ): TreeNode {
+    const children: TreeNode[] = []
+    const sizeCount = new Map<string, number>()
+    for (const section of creative.sections) {
+      for (const group of collectFrameGroups(section, format)) {
+        const { width, height } = group[0]
+        const size = `${Math.round(width)}x${Math.round(height)}`
+        const count = (sizeCount.get(size) ?? 0) + 1
+        sizeCount.set(size, count)
+        const suffix = count > 1 ? `_${count}` : ''
+        const name = `${size}${suffix}.${format}`
+        items.push({
+          path: `${parentPath}/${creative.name}/${name}`,
+          format,
+          nodeIds: group.map((frame) => frame.id),
+          channelName,
+          platformName,
+          width,
+          height,
+        })
+        children.push({
+          name,
+          type: 'frame',
+          size: format === 'gif' ? `${width}x${height} (${group.length} frames)` : size,
+          ...(format === 'gif' ? { gifFrameCount: group.length } : {}),
+        })
+      }
+    }
+    return { name: creative.name, type: 'creative', children }
+  }
+
+  /** Checks whether an export tree group has children.
+   * @param node - Group to test.
+   * @returns True for a populated group.
+   */
+  function hasChildren(node: TreeNode): boolean {
+    return Boolean(node.children?.length)
+  }
+
+  const tree = readSectionGroups(page)
+    .map((formatGroup): TreeNode => ({
+      name: formatGroup.name,
+      type: 'format',
+      children: formatGroup.children
+        .map((channel): TreeNode => ({
+          name: channel.name,
+          type: 'channel',
+          children: channel.children
+            .map((platform): TreeNode => ({
+              name: platform.name,
+              type: 'platform',
+              children: platform.children
+                .map((creative) =>
+                  scanCreative(
+                    creative,
+                    getFormat(formatGroup.name)!,
+                    channel.name,
+                    platform.name,
+                    `${formatGroup.name}/${channel.name}/${platform.name}`,
+                  ),
+                )
+                .filter(hasChildren),
+            }))
+            .filter(hasChildren),
+        }))
+        .filter(hasChildren),
+    }))
+    .filter(hasChildren)
 
   return { tree, items }
 }
 
-/**
- * Reads the current page's section hierarchy and returns it as plain serializable data
- * (Format → Channels → Platforms → Creatives), without Figma node references.
- * Used by the Place tab to populate its format/channel/platform/creative dropdowns.
+/** Reads the logical hierarchy for placement controls.
+ * @returns Section names in layout order, including empty groups.
  */
-// Reads the current page's section tree and returns section names as plain data
-// (format → channels → platforms → creatives), without Figma node references.
-// Used by the Place tab to populate its format/channel/platform/creative dropdowns.
 export function getSectionsHierarchy(): SectionFormat[] {
-  const formats: SectionFormat[] = []
-
-  for (const topChild of figma.currentPage.children) {
-    if (!isSection(topChild)) continue
-    const formatLower = topChild.name.trim().toLowerCase()
-    if (!FORMATS.find((f) => f === formatLower)) continue
-
-    const channels = []
-    for (const ch of topChild.children) {
-      if (!isSection(ch)) continue
-      const platforms = []
-      for (const pl of ch.children) {
-        if (!isSection(pl)) continue
-        const creatives: string[] = []
-        for (const cr of pl.children) {
-          if (!isSection(cr)) continue
-          creatives.push(cr.name)
-        }
-        platforms.push({ name: pl.name, creatives })
-      }
-      channels.push({ name: ch.name, platforms })
-    }
-    formats.push({ name: topChild.name.trim(), channels })
-  }
-
-  return formats
+  return readSectionGroups(figma.currentPage).map((format) => ({
+    name: format.name.trim(),
+    channels: format.children.map((channel) => ({
+      name: channel.name,
+      platforms: channel.children.map((platform) => ({
+        name: platform.name,
+        creatives: platform.children.map((creative) => creative.name),
+      })),
+    })),
+  }))
 }

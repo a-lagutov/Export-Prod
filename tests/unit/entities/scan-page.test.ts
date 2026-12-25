@@ -162,6 +162,7 @@ describe('scanPage', () => {
     expect(items[1]).toMatchObject({ path: 'GIF/C/P/cr/100x50_2.gif', nodeIds: [secondRow.id] })
     const frames = tree[0].children![0].children![0].children![0].children!
     expect(frames.map((node) => node.size)).toEqual(['100x50 (3 frames)', '100x50 (1 frames)'])
+    expect(frames.map((node) => node.gifFrameCount)).toEqual([3, 1])
   })
 
   it('rounds fractional GIF sizes in file names like the raster branch', () => {

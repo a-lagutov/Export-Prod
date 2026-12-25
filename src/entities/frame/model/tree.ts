@@ -2,12 +2,23 @@ import type { TreeNode } from './types'
 
 export interface FlatRow {
   key: string
+  path: string
   formatTag: string
   channel: string
   platform: string
   creative: string
   frameName: string
-  gifFrameInfo?: string
+  gifFrameCount?: number
+}
+
+/**
+ * Reads the GIF slide count, including from scan results that only include a size label.
+ * @param node
+ */
+export function getGifFrameCount(node: TreeNode): number | undefined {
+  if (node.gifFrameCount !== undefined) return node.gifFrameCount
+  const count = node.size?.match(/\((\d+) frames?\)/)?.[1]
+  return count === undefined ? undefined : Number(count)
 }
 
 /**
@@ -82,16 +93,15 @@ export function flattenToRows(nodes: TreeNode[]): FlatRow[] {
         for (const cr of pl.children ?? []) {
           for (const fr of cr.children ?? []) {
             if (fr.type === 'frame') {
-              const gifInfo =
-                formatTag === 'gif' ? fr.size?.match(/\(\d+ frames?\)/)?.[0] : undefined
               rows.push({
                 key: `${fr.name}_${formatTag}`,
+                path: [fmt.name, ch.name, pl.name, cr.name, fr.name].join('/'),
                 formatTag,
                 channel: ch.name,
                 platform: pl.name,
                 creative: cr.name,
                 frameName: fr.name.replace(/\.[^.]+$/, ''),
-                gifFrameInfo: gifInfo,
+                gifFrameCount: formatTag === 'gif' ? getGifFrameCount(fr) : undefined,
               })
             }
           }
