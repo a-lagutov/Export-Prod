@@ -27,6 +27,7 @@ export function GifDelayField({
   )
 }
 
+/** Custom GIF delays keyed by export item. */
 export type GifDelayOverrides = {
   values: Record<string, string>
   onChange: (key: string, value: string) => void

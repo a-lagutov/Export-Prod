@@ -2,8 +2,10 @@ import { SegmentedControl, Toggle } from '@create-figma-plugin/ui'
 import { LANGUAGE_NAMES, type Language } from '../../../shared/i18n'
 import { useI18n } from '../../../shared/i18n/useI18n'
 
+/** Appearance choices exposed by plugin settings. */
 export type Theme = 'figma' | 'light' | 'dark'
 
+/** Current preferences and callbacks for changing them. */
 interface SettingsPageProps {
   theme: Theme
   onThemeChange: (theme: Theme) => void

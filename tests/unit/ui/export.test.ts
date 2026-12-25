@@ -67,6 +67,7 @@ describe('export iframe', () => {
     await scan()
     const jpg = control<HTMLInputElement>('input[aria-label="JPG"]')
     const gif = control<HTMLInputElement>('input[aria-label="GIF"]')
+    /** Finds platform controls rendered for the given format. */
     const platformsFor = (format: HTMLInputElement) =>
       Array.from(
         format.closest('.limit-row')?.nextElementSibling?.querySelectorAll('li > ul input[type="checkbox"]') ?? [],
@@ -138,6 +139,7 @@ describe('export iframe', () => {
   it('shows the weight-limit hint for formats, platforms and both resize views', async () => {
     await scan()
     const selector = 'input[placeholder="0"]:not([aria-label="Задержка GIF"])'
+    /** Checks that visible suggestions match the expected file limits. */
     function expectWeightHints() {
       const inputs = Array.from(root.querySelectorAll<HTMLInputElement>(selector))
       expect(inputs.length).toBeGreaterThan(0)
@@ -416,6 +418,7 @@ describe('export iframe', () => {
   it.each([600, 700, 800])('exports GIF with the most specific delay of %i ms', async (expected) => {
     await scan()
     await click(control('input[aria-label="JPG"]'))
+    /** Finds the GIF delay field in the platform list. */
     const delay = (label: string) => control<HTMLInputElement>(
       'input[aria-label="Задержка GIF"]',
       control(`input[aria-label="${label}"]`).closest('.limit-row')!,
@@ -423,6 +426,7 @@ describe('export iframe', () => {
     await type(delay('GIF / Display'), '0.6')
     if (expected >= 700) await type(delay('GIF / Display / Web'), '0.7')
     await click(labeled(/^Ресайзы4 файла/, 'button'))
+    /** Finds the matching per-resize GIF delay field. */
     const resizeDelay = () => control<HTMLInputElement>('input[aria-label="Задержка GIF"]')
     if (expected === 800) await type(resizeDelay(), '0.8')
     await click(control('input[type=radio][value=table]'))
@@ -553,7 +557,9 @@ describe('export iframe', () => {
   it('pauses between frames, resumes once and discards pending work when stopped', async () => {
     await scan()
     await click(labeled('Экспорт · 4 файла', 'button'))
+    /** Finds the enabled control for pausing the export. */
     const pause = () => control('button[aria-label="Приостановить экспорт"]')
+    /** Finds the enabled control for resuming the export. */
     const resume = () => control('button[aria-label="Продолжить экспорт"]')
     expect(pause().querySelector('svg')).not.toBeNull()
     await click(pause())

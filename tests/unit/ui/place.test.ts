@@ -108,6 +108,7 @@ describe('place iframe', () => {
     await click(control('input[value="path"]'))
     const path = control<HTMLInputElement>('.path-input-wrap input')
     await type(path, 'jpg / Social / VK / 003-Winter')
+    /** Finds the rendered section path preview. */
     const preview = () => control('.section-preview')
     expect(preview().querySelectorAll('li')).toHaveLength(4)
     expect(preview().textContent).toContain('003-Winter')

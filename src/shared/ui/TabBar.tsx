@@ -1,6 +1,7 @@
 import { IconSettingsSmall24 } from '@create-figma-plugin/ui'
 import { useI18n } from '../i18n/useI18n'
 
+/** Identifier for a top-level plugin tab. */
 export type TabId = 'export' | 'organize' | 'settings'
 
 /**

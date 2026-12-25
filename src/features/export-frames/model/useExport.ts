@@ -20,13 +20,16 @@ const BYTES_PER_KILOBYTE = 1000
 
 export type Phase = 'loading' | 'empty' | 'ready' | 'exporting' | 'done'
 
+/** Tracks completed files and the current export queue size. */
 type ExportProgress = { current: number; total: number } & (
   | { stage: 'idle' | 'starting' | 'renamingFrames' | 'creatingZip' }
   | { stage: 'processing' | 'assemblingGif'; path: string }
 )
 
+/** Optional format and platform filter for one ZIP export. */
 type ExportFilter = { format?: string; platform?: string }
 
+/** Completed ZIP blob and its proposed download name. */
 type ExportArchive = {
   blob: Blob
   name: string
