@@ -27,6 +27,17 @@ uses library buttons, text fields, numeric inputs, segmented controls and
 icons. Extend these components with local wrappers when the interaction
 needs additional behavior.
 
+## Resize and export encoding
+
+The plugin UI sends raster buffers to an embedded worker and receives a Blob for
+ZIP assembly. If worker startup is unavailable, the same codecs run in the UI.
+JPEG uses MozJPEG; PNG keeps a fitting original or optimizes it with OxiPNG and
+palette quantization; WebP uses the browser encoder. GIF uses local quantization
+and indexed-frame encoding. Size limits use decimal kilobytes (1,000 bytes).
+A GIF that cannot fit the requested cap is not silently resized or retimed.
+
+Review the distribution terms for libimagequant before shipping a build.
+
 ## Build and release
 
 [Build scripts](../scripts) bundle the two entry points into `dist/code.js`

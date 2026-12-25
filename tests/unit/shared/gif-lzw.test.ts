@@ -2,7 +2,9 @@ import { expect, it } from 'vitest'
 import { compactSlides } from '../../../src/shared/lib/gif-lzw'
 
 const palette = Array.from({ length: 256 }, (_, i) => i * 0x010101)
+/** Builds indexed grayscale pixels with a fixed palette. */
 const frame = (...values: number[]) => ({ palette, indices: Uint8Array.from(values) })
+/** Expands grayscale levels to opaque RGBA fixture pixels. */
 const source = (...values: number[]) =>
   Uint8ClampedArray.from(values.flatMap((v) => [v, v, v, 255]))
 

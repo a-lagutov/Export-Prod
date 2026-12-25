@@ -221,8 +221,10 @@ export async function assembleGif(
     quantizer.setSpeed(QUANTIZER_SPEED)
     quantizer.setMaxColors(PALETTE_SIZE)
     const retries: { frames: Indexed[]; local: boolean; strategy: string }[] = []
+    /** Encoded GIF candidate and the strategy that produced it. */
     type Candidate = NonNullable<ReturnType<typeof encode>> & { strategy: string }
     let best: Candidate | undefined
+    /** Prefers lower visual error, then fewer bytes at equal error. */
     const pick = (current: Candidate | undefined, candidate: Candidate) =>
       !current ||
       candidate.score < current.score ||

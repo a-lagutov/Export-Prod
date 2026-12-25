@@ -4,6 +4,7 @@ import * as logger from '../logger'
 import { ditherPixels, makeChannelQuantize, DITHER_METHODS } from './dither'
 import type { DitherMethod } from './dither'
 
+/** Canvas implementation available in the UI or resize worker. */
 type RasterCanvas = HTMLCanvasElement | OffscreenCanvas
 
 /**

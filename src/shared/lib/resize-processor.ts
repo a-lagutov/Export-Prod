@@ -3,12 +3,15 @@ import { assembleGif } from './gif'
 
 import workerSource from './resize-worker-source'
 
+/** Raster data that may be a buffer or a sliced view. */
 export type ResizeBytes = ArrayBuffer | Uint8Array
 
+/** Payloads for the worker's still image and GIF encoding operations. */
 export type ResizeJob =
   | { kind: 'frame'; args: [ArrayBuffer, string, number | null] }
   | { kind: 'gif'; args: Parameters<typeof assembleGif> }
 
+/** Worker handshake or terminal result for the active job. */
 export type ResizeReply =
   | { kind: 'ready' }
   | { kind: 'result'; blob: Blob }

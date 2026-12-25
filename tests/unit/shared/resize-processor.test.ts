@@ -5,6 +5,7 @@ import { convertFrame } from '../../../src/shared/lib/compression'
 vi.mock('../../../src/shared/lib/compression', () => ({ convertFrame: vi.fn() }))
 vi.mock('../../../src/shared/lib/gif', () => ({ assembleGif: vi.fn() }))
 
+/** Worker stub with explicit delivery for protocol tests. */
 class FakeWorker {
   static latest: FakeWorker
   onmessage?: (event: { data: unknown }) => void
@@ -12,10 +13,12 @@ class FakeWorker {
   postMessage = vi.fn()
   terminate = vi.fn()
 
+  /** Registers the instance created by the processor under test. */
   constructor() {
     FakeWorker.latest = this
   }
 
+  /** Dispatches a worker message to the processor. */
   deliver(data: unknown) {
     this.onmessage?.({ data })
   }

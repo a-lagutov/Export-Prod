@@ -5,6 +5,7 @@ const path = require('node:path')
 module.exports = function inlineResizeWorker(root) {
   return {
     name: 'inline-resize-worker',
+    /** Registers the worker bundle loader with esbuild. */
     setup(build) {
       build.onLoad({ filter: /[/\\]resize-worker-source\.ts$/ }, async () => {
         const result = await esbuild.build({

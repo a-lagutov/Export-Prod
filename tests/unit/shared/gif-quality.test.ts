@@ -4,6 +4,7 @@ import { scoreGif } from '../../../src/shared/lib/gif-quality'
 /** Grayscale fixtures with the same RGB value in all three channels. */
 const source = (...values: number[]) =>
   Uint8ClampedArray.from(values.flatMap((v) => [v, v, v, 255]))
+/** Builds an indexed frame with one grayscale palette entry per sample. */
 const frame = (...values: number[]) => ({
   indices: Uint8Array.from(values.keys()),
   palette: values.map((v) => v * 0x010101),

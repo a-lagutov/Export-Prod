@@ -1,3 +1,4 @@
+/** Palette and per-pixel indices for a quantized GIF frame. */
 export type Indexed = { indices: Uint8Array; palette: number[]; transparent?: number }
 
 const TILE = 4
