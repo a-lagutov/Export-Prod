@@ -3,7 +3,27 @@ import ts from 'typescript'
 import { ESLint } from 'eslint'
 import { describe, expect, it } from 'vitest'
 
-const eslint = new ESLint()
+async function lintSnippet(filePath: string, source: string, paths?: ts.CompilerOptions['paths']) {
+  const fileName = resolve(filePath)
+  const options: ts.CompilerOptions = {
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    noLib: true,
+    noResolve: true,
+    paths,
+  }
+  const host = ts.createCompilerHost(options)
+  const getSourceFile = host.getSourceFile
+  // Coverage loads the real source files; lint the snippet rather than a cached file AST.
+  host.getSourceFile = (name, ...args) =>
+    name === fileName ? ts.createSourceFile(name, source, args[0]) : getSourceFile(name, ...args)
+  const program = ts.createProgram([fileName], options, host)
+  const eslint = new ESLint({
+    ruleFilter: ({ ruleId }) => ruleId === 'fsd/import-boundaries',
+    overrideConfig: { languageOptions: { parserOptions: { programs: [program] } } },
+  })
+  const [result] = await eslint.lintText(source, { filePath })
+  return result
+}
 
 describe('Feature-Sliced Design import boundaries', () => {
   it.each([
@@ -38,7 +58,7 @@ describe('Feature-Sliced Design import boundaries', () => {
     ['shared/lib/preview.ts', 'import "../config/strings"', 0],
     ['shared/lib/preview.ts', 'import "preact"', 0],
   ])('%s checks %s', async (file, source, expected) => {
-    const [result] = await eslint.lintText(source, { filePath: `src/${file}` })
+    const result = await lintSnippet(`src/${file}`, source)
 
     expect(result.messages.filter(({ fatal }) => fatal)).toEqual([])
     expect(result.messages.filter(({ ruleId }) => ruleId === 'fsd/import-boundaries')).toHaveLength(
@@ -49,24 +69,7 @@ describe('Feature-Sliced Design import boundaries', () => {
   it('checks TypeScript path aliases', async () => {
     const filePath = 'src/shared/lib/preview.ts'
     const source = 'import "@app/figma"'
-    const options = {
-      moduleResolution: ts.ModuleResolutionKind.Bundler,
-      paths: { '@app/*': [resolve('src/app/*')] },
-    }
-    const host = ts.createCompilerHost(options)
-    const getSourceFile = host.getSourceFile
-    // ESLint's explicit TypeScript program must contain the same text as lintText.
-    host.getSourceFile = (name, ...args) =>
-      name === resolve(filePath)
-        ? ts.createSourceFile(name, source, args[0])
-        : getSourceFile(name, ...args)
-    const program = ts.createProgram([resolve(filePath)], options, host)
-    const eslintWithAlias = new ESLint({
-      overrideConfig: {
-        languageOptions: { parserOptions: { programs: [program] } },
-      },
-    })
-    const [result] = await eslintWithAlias.lintText(source, { filePath })
+    const result = await lintSnippet(filePath, source, { '@app/*': [resolve('src/app/*')] })
 
     expect(result.messages).toEqual([expect.objectContaining({ ruleId: 'fsd/import-boundaries' })])
   })
