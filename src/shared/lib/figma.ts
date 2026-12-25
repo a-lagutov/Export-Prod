@@ -16,6 +16,7 @@ export function isFrame(node: SceneNode): node is FrameNode {
   return node.type === 'FRAME'
 }
 
+/** Figma node types accepted as creatives or GIF slides. */
 export type ExportableNode = FrameNode | ComponentNode | InstanceNode
 
 /**

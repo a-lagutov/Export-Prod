@@ -16,6 +16,7 @@ export interface ExportItem {
   height: number
 }
 
+/** Format and platform selection used to plan a ZIP export. */
 export type ExportTarget = Pick<ExportItem, 'format' | 'channelName' | 'platformName'>
 
 /**

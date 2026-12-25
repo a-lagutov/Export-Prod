@@ -62,6 +62,7 @@ function russianFrames(count: number): string {
   return countLabel(count, 'ru', { one: 'фрейм', few: 'фрейма', other: 'фреймов' })
 }
 
+/** Values used to render the localized export status. */
 interface ExportProgress {
   index: number
   total: number

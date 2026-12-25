@@ -2,6 +2,7 @@ import type { TreeNode, ExportItem, SectionFormat } from '../model/types'
 import { isSection, isExportableNode } from '../../../shared/lib/figma'
 import { FORMATS } from '../../../shared/config'
 
+/** Logical section group shared by the flat and nested scanners. */
 interface SectionGroup {
   name: string
   children: SectionGroup[]
