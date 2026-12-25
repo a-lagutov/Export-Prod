@@ -2,6 +2,8 @@
 
 Guidance for Claude Code (claude.ai/code) in this repo.
 
+Follow the shared [agent instructions](AGENTS.md), including workflow sync and repository checks.
+
 ## Code Style
 
 ### Function Comments
@@ -40,7 +42,7 @@ npm run watch     # Watch mode: rebuilds both app/figma.ts and app/index.tsx on 
 ```bash
 npm test          # vitest run — tests/unit/**/*.test.ts
 npm run test:watch
-npx tsc -p tests  # type-check tests (src/ has pre-existing type errors — filter output to files you care about)
+npx tsc -p tests  # type-check tests and the source they import
 ```
 
 - `tests/support/mock-figma.ts` — in-memory `figma` global (page/section/frame tree, `createSection`, `getNodeByIdAsync`, `exportAsync`, viewport, events, `figma.ui` channel). `loadCodeThread()` installs it, re-imports modules so `@create-figma-plugin/utilities` binds to it; `harness.send(name, ...args)` simulates UI `emit`, `harness.messagesNamed(name)` reads code-thread emits, `flushAsync()` settles async handlers.
@@ -49,7 +51,7 @@ npx tsc -p tests  # type-check tests (src/ has pre-existing type errors — filt
 - Known bugs pinned with `it.fails(...)`; flip to `it(...)` when fixed.
 - Not covered here: real image codecs (`convertFrame`, `assembleGif`), UI components/hooks, anything visual.
 
-Lint/format enforced by ESLint + Prettier via Husky pre-commit hook running `lint-staged`. Run `npm run prepare` once after clone to activate. Staged `ts`/`tsx` → `eslint --fix` + `prettier --write`; staged `js`/`json`/`css`/`md` → `prettier --write`.
+Run `dev/check.sh` for repository tests, lint, Vitest and the production build. Husky runs the shared Git policy checks. The pre-commit hook then formats staged files under `src/` with `lint-staged`. See [the testing guide](docs/testing.md).
 
 ## Environment Variables
 
@@ -163,7 +165,7 @@ src/
 1. Cleans `dist/` fully before build — no stale artifacts.
 2. esbuild bundles `src/app/figma.ts` → `dist/code.js` with full minification (`minify: true`).
 3. Loads env files (CRA priority), injects `POSTHOG_*` vars and `LOG_SERVER` as `__VAR__` constants; also `__VERSION__` (from `git describe --tags --abbrev=0`, fallback `package.json`) and `__DEV__` (`true` in watch, `false` in prod)
-5. esbuild bundles `src/app/index.tsx` in memory (`write: false`) with `minifyWhitespace: true` and `minifySyntax: true` — **not** `minifyIdentifiers`, since CSS module class names shortened per file independently → collisions (`.t`, `.n`, etc. defined multiple times) break styles. Entry key `ui` to keep output filename. JSX uses `preact/jsx-runtime`; React imports (`react`, `react-dom`, `react/jsx-runtime`) aliased to Preact equivalents so React components just work.
+5. esbuild bundles `src/app/index.tsx` in memory (`write: false`) with `minifyWhitespace: true` and `minifySyntax: true` — **not** `minifyIdentifiers`, since CSS module class names shortened per file independently → collisions (`.t`, `.n`, etc. defined multiple times) break styles. Entry key `ui` to keep output filename. JSX uses `preact/jsx-runtime`. The UI entry loads `preact/compat` to preserve automatic `px` units for numeric styles and React-style event normalization.
 6. Reads JS and CSS from `result.outputFiles` (never on disk), builds HTML wrapper, minifies with `@minify-html/node` (HTML whitespace only; JS/CSS already minified by esbuild), writes `dist/ui.html`.
 7. Calls `manifest.js(env)`, writes `dist/manifest.json` (injects `PLUGIN_NAME` → `name`, `POSTHOG_HOST` → `networkAccess.allowedDomains`, `LOG_SERVER` → `networkAccess.devAllowedDomains`)
 
@@ -303,7 +305,7 @@ Workflow builds plugin, attaches ZIP (`dist/`) to GitHub release. No manual rele
 
 - `jszip` — ZIP assembly in browser
 - `modern-gif` — GIF encoding on main thread (no Web Worker; Figma sandbox CSP blocks Blob-URL workers)
-- `preact` — UI framework (via React-compat alias so components use React imports)
+- `preact` — UI framework. Components import `Fragment` from `preact` and hooks from `preact/hooks`.
 - `@create-figma-plugin/ui` v4 — Figma-styled UI components (tracks current Figma design system). Used: `Button`, `Text`, `Muted`, `VerticalSpace`, `Textbox`, `SearchTextbox`, `TextboxNumeric`, `SegmentedControl`, `render`. All inputs `variant="border"`. `render(Component)(rootEl, props)` mounts UI.
 - `@create-figma-plugin/utilities` v4 — `emit`/`on` (type-safe cross-thread messaging, `[name, ...args]` array format). Used in code thread modules and `app/index.tsx`. **Do NOT use `showUI` from utilities** — wraps `__html__` in `<script>` tag, breaks because Figma gives `__html__` as full HTML document. Use `figma.showUI(__html__, options)` directly in `app/figma.ts`.
 - `@figma/plugin-typings` — TS types for Figma Plugin API

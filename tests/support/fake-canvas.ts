@@ -40,19 +40,21 @@ export class FakeCanvas {
 
   /**
    * Returns a minimal 2D context bound to this canvas.
-   * @returns Object with `putImageData`, `getImageData` and a no-op `drawImage`.
+   * @returns Object with `putImageData`, `getImageData` and a pixel-copying `drawImage`.
    */
   getContext(): {
     putImageData: (image: { data: Uint8ClampedArray }) => void
     getImageData: () => { data: Uint8ClampedArray }
-    drawImage: () => void
+    drawImage: (image: { pixels: Uint8ClampedArray }) => void
   } {
     return {
       putImageData: (image) => {
         this.pixels = new Uint8ClampedArray(image.data)
       },
       getImageData: () => ({ data: new Uint8ClampedArray(this.pixels) }),
-      drawImage: () => {},
+      drawImage: (image) => {
+        this.pixels = new Uint8ClampedArray(image.pixels)
+      },
     }
   }
 
@@ -67,6 +69,29 @@ export class FakeCanvas {
     this.calls.push({ mimeType, quality, pixels: this.pixels, size })
     callback(new Blob([new Uint8Array(size)], { type: mimeType }))
   }
+}
+
+/** Supplies decoded test pixels when production requests an Image from a PNG Blob URL. */
+export function installFakeImages(
+  width: number,
+  height: number,
+  frames: Uint8ClampedArray[],
+): void {
+  let next = 0
+  /** Minimal successful browser image load backed by the next fixture frame. */
+  class FakeImage {
+    readonly width = width
+    readonly height = height
+    readonly pixels = frames[next++]
+    onload: (() => void) | null = null
+
+    /** Fires the load callback only after production attaches it and sets the source. */
+    set src(_value: string) {
+      if (!this.pixels) throw new Error('Unexpected extra image load')
+      this.onload?.()
+    }
+  }
+  vi.stubGlobal('Image', FakeImage)
 }
 
 /** Minimal `ImageData` replacement (Node has none). */

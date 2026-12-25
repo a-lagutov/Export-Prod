@@ -196,6 +196,18 @@ describe('documentchange auto-rescan', () => {
     expect(harness.messagesNamed('scan-result')).toHaveLength(0)
   })
 
+  it('rescans after a node becomes detached and ignores changes without a node', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    changeNode(undefined)
+    vi.advanceTimersByTime(1000)
+    expect(harness.messagesNamed('scan-result')).toHaveLength(0)
+
+    changeNode({ id: '9:10', type: 'FRAME', parent: null })
+    vi.advanceTimersByTime(1000)
+    expect(harness.messagesNamed('scan-result')).toEqual([[{ tree: [], items: [] }]])
+    expect(harness.messagesNamed('sections-data')).toEqual([[{ sections: [] }]])
+  })
+
   it('is suppressed while an export is running', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     buildTypicalPage()

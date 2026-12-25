@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef } from 'preact/hooks'
 import { NumInput } from '../../../../shared/ui/NumInput'
 import { FlatTableRow } from '../../../../shared/ui/FlatTableRow'
 import { SUFFIX_MB } from '../../../../shared/config/strings'

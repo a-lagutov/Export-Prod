@@ -1,7 +1,13 @@
-import { Fragment } from 'react'
+import { Fragment } from 'preact'
 import { VerticalSpace } from '@create-figma-plugin/ui'
 
-/** Displays the result of a place-frames operation — green for success, red for failure. */
+/**
+ * Displays the result of a place-frames operation — green for success, red for failure.
+ * @param root0
+ * @param root0.result
+ * @param root0.result.success
+ * @param root0.result.message
+ */
 export function PlaceResultMessage({ result }: { result: { success: boolean; message: string } }) {
   return (
     <Fragment>

@@ -111,6 +111,7 @@ async function watch() {
   })
 
   const uiCtx = await esbuild.context({
+    absWorkingDir: root,
     entryPoints: { ui: path.join(root, 'src/app/index.tsx') },
     bundle: true,
     outdir: path.join(root, 'dist'),
@@ -118,11 +119,6 @@ async function watch() {
     write: false,
     jsx: 'automatic',
     jsxImportSource: 'preact',
-    alias: {
-      react: path.resolve(root, 'node_modules/preact/compat/dist/compat.module.js'),
-      'react-dom': path.resolve(root, 'node_modules/preact/compat/dist/compat.module.js'),
-      'react/jsx-runtime': path.resolve(root, 'node_modules/preact/jsx-runtime/dist/jsxRuntime.module.js'),
-    },
     define: {
       ...envDefine,
     },

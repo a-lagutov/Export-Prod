@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState } from 'preact/hooks'
 import { TagBadge } from '../../../../shared/ui/TagBadge'
 import { countFrames } from '../../../../entities/frame/model/tree'
 import { FrameRow } from './FrameRow'

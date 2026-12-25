@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef } from 'preact/hooks'
 import { Text } from '@create-figma-plugin/ui'
 import { NumInput } from '../../../../shared/ui/NumInput'
 import { tooltipExportPlatform, SUFFIX_MB } from '../../../../shared/config/strings'

@@ -1,0 +1,8 @@
+{
+  "protected_branches": ["main", "master"],
+  "commit_types": ["feat", "fix", "refactor", "perf", "docs", "test", "chore", "build", "ci", "style", "revert"],
+  "allowed_email_domains": [],
+  "require_english_header": true,
+  "header_soft_limit": 50,
+  "line_limit": 72
+}

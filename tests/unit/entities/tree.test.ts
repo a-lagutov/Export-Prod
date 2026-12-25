@@ -62,6 +62,15 @@ const TREE: TreeNode[] = [
 ]
 
 describe('filterTree / filterNode', () => {
+  it('searches branch names with absent children and ignores frame names without size metadata', () => {
+    const sparse = [
+      { name: 'Minimal branch', type: 'format' },
+      { name: 'Artwork', type: 'frame' },
+    ] as const
+    expect(filterTree([...sparse], 'minimal')).toEqual([sparse[0]])
+    expect(filterTree([...sparse], 'not present')).toEqual([])
+  })
+
   it('returns the same array for an empty query', () => {
     expect(filterTree(TREE, '')).toBe(TREE)
   })

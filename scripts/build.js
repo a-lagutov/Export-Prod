@@ -2,8 +2,10 @@ const esbuild = require('esbuild')
 const minifyHtml = require('@minify-html/node')
 const fs = require('fs')
 const path = require('path')
+const { FIGMA_TEST_REPORT_ORIGIN } = require('./figma-test-config.mjs')
 
 const root = path.resolve(__dirname, '..')
+const isFigmaUiTest = process.argv.includes('--figma-ui-tests')
 
 // Load env files in CRA priority order (left = higher priority):
 //   build:  .env.production.local > .env.local > .env.production > .env
@@ -38,8 +40,8 @@ function loadEnv(mode) {
 
 const { execSync } = require('child_process')
 
-const mode = process.env.NODE_ENV || 'production'
-const env = loadEnv(mode)
+const mode = isFigmaUiTest ? 'production' : process.env.NODE_ENV || 'production'
+const env = isFigmaUiTest ? {} : loadEnv(mode)
 
 let version
 try {
@@ -55,10 +57,26 @@ const envDefine = Object.fromEntries(
 envDefine['__VERSION__'] = JSON.stringify(version)
 envDefine['__DEV__'] = JSON.stringify(mode === 'development')
 envDefine['__LOG_SERVER__'] = JSON.stringify(env.LOG_SERVER ?? '')
+if (isFigmaUiTest) {
+  const reportUrl = process.env.EXPORT_PROD_TEST_REPORT_URL ?? ''
+  const reportPrefix = `${FIGMA_TEST_REPORT_ORIGIN}/report/`
+  if (
+    reportUrl &&
+    (!reportUrl.startsWith(reportPrefix) || !/^[a-f0-9]{32}$/.test(reportUrl.slice(reportPrefix.length)))
+  ) {
+    throw new Error('Invalid local Figma UI test report URL')
+  }
+  envDefine['__FIGMA_UI_TEST_REPORT_URL__'] = JSON.stringify(reportUrl)
+  envDefine['__FIGMA_UI_TEST_DESKTOP_EXTRAS__'] = JSON.stringify(
+    process.env.EXPORT_PROD_FIGMA_EXTRAS === '1',
+  )
+}
 
+/** Builds the production plugin or an isolated UI-test plugin. */
 async function build() {
-  // 0. Clean dist/ before building to avoid stale artifacts
-  const distDir = path.join(root, 'dist')
+  const outputName = isFigmaUiTest ? 'dist-figma-test' : 'dist'
+  const distDir = path.join(root, outputName)
+  // Keep the production and UI-test artifacts independent.
   if (fs.existsSync(distDir)) {
     fs.rmSync(distDir, { recursive: true })
   }
@@ -66,13 +84,13 @@ async function build() {
 
   // 1. Bundle app/figma.ts → dist/code.js
   await esbuild.build({
-    entryPoints: [path.join(root, 'src/app/figma.ts')],
+    entryPoints: [path.join(root, isFigmaUiTest ? 'tests/figma/host.ts' : 'src/app/figma.ts')],
     bundle: true,
-    outfile: path.join(root, 'dist/code.js'),
+    outfile: path.join(distDir, 'code.js'),
     minify: true,
     target: 'es2017',
   })
-  console.log('✓ dist/code.js')
+  console.log(`✓ ${outputName}/code.js`)
 
   // Plugin: @create-figma-plugin/ui uses webpack "!" prefix to skip loaders.
   // Strip the "!" and resolve the CSS path normally.
@@ -87,9 +105,10 @@ async function build() {
 
   // 3. Bundle app/index.tsx → JS + CSS in memory (write: false avoids intermediate files on disk)
   const uiResult = await esbuild.build({
-    entryPoints: { ui: path.join(root, 'src/app/index.tsx') },
+    absWorkingDir: root,
+    entryPoints: { ui: path.join(root, isFigmaUiTest ? 'tests/figma/ui.ts' : 'src/app/index.tsx') },
     bundle: true,
-    outdir: path.join(root, 'dist'),
+    outdir: distDir,
     write: false,
     // minifyIdentifiers must stay false: CSS module class names are shortened independently
     // per file, causing collisions (.t, .n etc. end up defined 3–9 times) that break styles.
@@ -97,11 +116,6 @@ async function build() {
     minifySyntax: true,
     jsx: 'automatic',
     jsxImportSource: 'preact',
-    alias: {
-      react: path.resolve(root, 'node_modules/preact/compat/dist/compat.module.js'),
-      'react-dom': path.resolve(root, 'node_modules/preact/compat/dist/compat.module.js'),
-      'react/jsx-runtime': path.resolve(root, 'node_modules/preact/jsx-runtime/dist/jsxRuntime.module.js'),
-    },
     define: {
       ...envDefine,
     },
@@ -121,13 +135,24 @@ async function build() {
     minify_css: false, // already minified by esbuild
     minify_js: false,  // already minified by esbuild
   })
-  fs.writeFileSync(path.join(root, 'dist/ui.html'), html)
-  console.log('✓ dist/ui.html')
+  fs.writeFileSync(path.join(distDir, 'ui.html'), html)
+  console.log(`✓ ${outputName}/ui.html`)
 
   // 5. Generate dist/manifest.json from manifest.js + env
-  const manifest = require('../manifest.js')(env)
-  fs.writeFileSync(path.join(root, 'dist/manifest.json'), JSON.stringify(manifest, null, 2))
-  console.log('✓ dist/manifest.json')
+  const manifest = isFigmaUiTest
+    ? {
+        ...require('../manifest.js')({
+          PLUGIN_NAME: 'Export Prod UI Tests',
+          PLUGIN_ID: '904172803001120640',
+        }),
+        networkAccess: {
+          allowedDomains: ['none'],
+          devAllowedDomains: [FIGMA_TEST_REPORT_ORIGIN],
+        },
+      }
+    : require('../manifest.js')(env)
+  fs.writeFileSync(path.join(distDir, 'manifest.json'), JSON.stringify(manifest, null, 2))
+  console.log(`✓ ${outputName}/manifest.json`)
 }
 
 build().catch((e) => {

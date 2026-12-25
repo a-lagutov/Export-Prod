@@ -1,6 +1,7 @@
 const typescriptEslint = require('@typescript-eslint/eslint-plugin')
 const tsParser = require('@typescript-eslint/parser')
 const jsdoc = require('eslint-plugin-jsdoc')
+const fsdBoundaries = require('./scripts/eslint-fsd-boundaries')
 
 /** @type {import('eslint').Linter.Config[]} */
 module.exports = [
@@ -15,9 +16,11 @@ module.exports = [
     plugins: {
       '@typescript-eslint': typescriptEslint,
       jsdoc,
+      fsd: { rules: { 'import-boundaries': fsdBoundaries } },
     },
     rules: {
       ...typescriptEslint.configs.recommended.rules,
+      'fsd/import-boundaries': 'error',
       '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/no-non-null-assertion': 'off',
 

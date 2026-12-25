@@ -175,6 +175,64 @@ describe('place-frames', () => {
     expect(other.y - (left.y + left.height)).toBe(config.FRAME_GAP)
     expect(sectionPath(left)[0]).toBe('GIF')
   })
+
+  it('places new channels, platforms and creatives beside existing peers, ignoring loose nodes', async () => {
+    const [existingFormat, added] = harness.build([
+      section('JPG', [
+        section(
+          'Old channel',
+          [
+            section(
+              'Old platform',
+              [section('Old creative', [frame(60, 40)], { x: 200, y: 120 })],
+              {
+                x: 80,
+                y: 160,
+              },
+            ),
+            frame(20, 20, { type: 'RECTANGLE' }),
+          ],
+          { x: 50, y: 90 },
+        ),
+        frame(20, 20, { type: 'RECTANGLE' }),
+      ]),
+      frame(50, 40),
+    ])
+    const oldChannel = harness.findByName('Old channel')!
+    const oldPlatform = harness.findByName('Old platform')!
+    const oldCreative = harness.findByName('Old creative')!
+
+    // Move one real selected frame through each kind of newly inserted section.
+    select(added)
+    harness.send('place-frames', { ...TARGET, channelName: 'New channel' })
+    await flushAsync()
+    const newChannel = harness.findByName('New channel')!
+    expect(newChannel.parent).toBe(existingFormat)
+    expect(newChannel.y).toBeGreaterThan(oldChannel.y)
+
+    harness.send('place-frames', {
+      ...TARGET,
+      channelName: 'Old channel',
+      platformName: 'New platform',
+    })
+    await flushAsync()
+    const newPlatform = harness.findByName('New platform')!
+    expect(newPlatform.parent).toBe(oldChannel)
+    expect(newPlatform.y).toBeGreaterThan(oldPlatform.y)
+
+    harness.send('place-frames', {
+      ...TARGET,
+      channelName: 'Old channel',
+      platformName: 'Old platform',
+      creativeName: 'New creative',
+    })
+    await flushAsync()
+    const newCreative = harness.findByName('New creative')!
+    expect(added.parent).toBe(newCreative)
+    expect(newCreative.parent).toBe(oldPlatform)
+    expect(newCreative.x).toBeGreaterThan(oldCreative.x)
+    expect(harness.messagesNamed('place-result')).toHaveLength(3)
+  })
 })
 
 describe('align-sections', () => {

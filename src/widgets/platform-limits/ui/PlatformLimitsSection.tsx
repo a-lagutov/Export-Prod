@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment } from 'preact'
 import { VerticalSpace, Text } from '@create-figma-plugin/ui'
 import { LABEL_PLATFORM_LIMITS } from '../../../shared/config/strings'
 import { FormatRow } from './components/FormatRow'

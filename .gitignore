@@ -2,6 +2,7 @@ node_modules/
 
 # Build output
 dist
+/dist-figma-test/
 
 # OS
 .DS_Store
@@ -26,3 +27,6 @@ logs/
 # Local
 .claude
 .mcp.json
+.local/
+__pycache__/
+*.py[cod]

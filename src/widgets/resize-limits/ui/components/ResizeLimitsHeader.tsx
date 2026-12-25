@@ -1,7 +1,7 @@
 import { SegmentedControl } from '@create-figma-plugin/ui'
 import { SearchInput } from '../../../../shared/ui/SearchInput'
 import { LABEL_RESIZE_LIMITS } from '../../../../shared/config/strings'
-import { TreeIcon, TableIcon } from './ViewToggleIcons'
+import { TreeIcon, TableIcon } from '../../../../shared/ui/ViewToggleIcons'
 
 /**
  * Fixed header for the `Resizes` sub-screen.
@@ -63,7 +63,10 @@ export function ResizeLimitsHeader({
               { value: 'tree', children: <TreeIcon /> },
               { value: 'table', children: <TableIcon /> },
             ]}
-            onValueChange={onViewChange}
+            onValueChange={(value) => {
+              // Narrow the library's string to the supported views.
+              if (value === 'tree' || value === 'table') onViewChange(value)
+            }}
           />
         </div>
       </div>

@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react'
+// Preact 11 keeps automatic CSS px and React-style event normalization in compat.
+import 'preact/compat'
+import { useState, useEffect } from 'preact/hooks'
 import { render } from '@create-figma-plugin/ui'
 import { emit, on } from '@create-figma-plugin/utilities'
 import { ExportPage } from '../pages/export/ui/ExportPage'

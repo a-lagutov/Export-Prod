@@ -5,7 +5,7 @@ import { TreeNodeView } from './components/TreeNodeView'
 import { TableHeader } from './components/TableHeader'
 import { TableRow } from './components/TableRow'
 import { filterTree, filterFlatRows } from '../../../entities/frame/model/tree'
-import { useMemo } from 'react'
+import { useMemo } from 'preact/hooks'
 import type { TreeNode } from '../../../entities/frame/model/types'
 import type { FlatRow } from '../../../entities/frame/model/tree'
 

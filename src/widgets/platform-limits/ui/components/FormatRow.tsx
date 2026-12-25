@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef } from 'preact/hooks'
 import { TagBadge } from '../../../../shared/ui/TagBadge'
 import { NumInput } from '../../../../shared/ui/NumInput'
 import { tooltipExportFormat, SUFFIX_MB } from '../../../../shared/config/strings'

@@ -5,8 +5,11 @@ import {
   exportBtnLabel,
   placeBtnLabel,
   placeResultMessage,
+  progressGif,
   progressProcessing,
   selectedFramesLabel,
+  tooltipExportFormat,
+  tooltipExportPlatform,
 } from '../../../src/shared/config/strings'
 
 describe('declension', () => {
@@ -57,6 +60,12 @@ describe('UI string templates', () => {
 
   it('progressProcessing shows a 1-based index', () => {
     expect(progressProcessing(0, 3, 'JPG/a/b/c/1x1.jpg')).toBe('Обработка 1/3: JPG/a/b/c/1x1.jpg')
+  })
+
+  it('identifies the GIF progress item and format/platform actions', () => {
+    expect(progressGif(1, 3, 'GIF/a/b/c/1x1.gif')).toBe('Сборка GIF 2/3: GIF/a/b/c/1x1.gif')
+    expect(tooltipExportFormat('PNG')).toBe('Экспортировать только PNG')
+    expect(tooltipExportPlatform('WEBP', 'Web')).toBe('Экспортировать WEBP / Web')
   })
 
   it('placeResultMessage handles 1, 2–4 and 5–20', () => {

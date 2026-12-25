@@ -1,0 +1,2 @@
+# Pass the remote details and ref updates through Husky to the shared hook.
+exec dev/hooks/pre-push "$@"

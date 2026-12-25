@@ -63,7 +63,7 @@ export function applyBayerDithering(
   width: number,
   height: number,
   quantize: QuantizeFn,
-): Uint8ClampedArray {
+): Uint8ClampedArray<ArrayBuffer> {
   const result = new Uint8ClampedArray(pixels)
 
   for (let y = 0; y < height; y++) {
@@ -100,7 +100,7 @@ export function applyFloydSteinbergDithering(
   width: number,
   height: number,
   quantize: QuantizeFn,
-): Uint8ClampedArray {
+): Uint8ClampedArray<ArrayBuffer> {
   const result = new Uint8ClampedArray(pixels)
   const errors = new Float32Array(width * height * 3)
 
@@ -172,7 +172,7 @@ export function applyJarvisJudiceNinkeDithering(
   width: number,
   height: number,
   quantize: QuantizeFn,
-): Uint8ClampedArray {
+): Uint8ClampedArray<ArrayBuffer> {
   const result = new Uint8ClampedArray(pixels)
   const errors = new Float32Array(width * height * 3)
 
@@ -255,7 +255,7 @@ export function ditherPixels(
   width: number,
   height: number,
   quantize: QuantizeFn,
-): Uint8ClampedArray {
+): Uint8ClampedArray<ArrayBuffer> {
   switch (method) {
     case 'bayer':
       return applyBayerDithering(pixels, width, height, quantize)

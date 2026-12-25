@@ -49,7 +49,7 @@ export function canvasToBlob(
  * @param height - Image height in pixels.
  * @returns A PNG Blob.
  */
-function encodePng(pixels: Uint8ClampedArray, width: number, height: number): Promise<Blob> {
+function encodePng(pixels: ImageDataArray, width: number, height: number): Promise<Blob> {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
@@ -67,7 +67,7 @@ function encodePng(pixels: Uint8ClampedArray, width: number, height: number): Pr
  * @returns An encoded Blob.
  */
 function encodeImage(
-  pixels: Uint8ClampedArray,
+  pixels: ImageDataArray,
   width: number,
   height: number,
   mimeType: string,
@@ -91,7 +91,7 @@ function encodeImage(
  * @returns The largest Blob that fits within targetSize, or the smallest possible if none fit.
  */
 async function binarySearchQuality(
-  pixels: Uint8ClampedArray,
+  pixels: ImageDataArray,
   width: number,
   height: number,
   mimeType: string,
@@ -233,7 +233,7 @@ export async function compressRasterToTarget(
 
   if (config.JPG_DITHER_CANDIDATES) {
     // Candidates mode: try original + all dithered versions, pick the largest blob ≤ limit.
-    const candidates: Array<{ label: DitherMethod | 'none'; pixels: Uint8ClampedArray }> = [
+    const candidates: Array<{ label: DitherMethod | 'none'; pixels: ImageDataArray }> = [
       { label: 'none', pixels: originalPixels },
       ...methodsToTry.map((method) => ({
         label: method,

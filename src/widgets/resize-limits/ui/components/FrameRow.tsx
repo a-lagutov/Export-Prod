@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef } from 'preact/hooks'
 import { NumInput } from '../../../../shared/ui/NumInput'
 import { SUFFIX_MB } from '../../../../shared/config/strings'
 import type { TreeNode } from '../../../../entities/frame/model/types'

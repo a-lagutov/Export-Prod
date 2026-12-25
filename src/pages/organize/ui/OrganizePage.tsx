@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect } from 'preact/hooks'
 import { emit, on } from '@create-figma-plugin/utilities'
 import { Button, IconWarning16, VerticalSpace, SegmentedControl } from '@create-figma-plugin/ui'
 import { track } from '../../../shared/analytics/index'
@@ -125,7 +125,11 @@ export function OrganizePage() {
               { value: 'path', children: MODE_BY_PATH },
               { value: 'sections', children: MODE_SECTIONS },
             ]}
-            onValueChange={setInputMode}
+            onValueChange={(value) => {
+              // SegmentedControl reports a string even when all options use known modes.
+              if (value === 'fields' || value === 'path' || value === 'sections')
+                setInputMode(value)
+            }}
           />
         </div>
         <VerticalSpace space="small" />

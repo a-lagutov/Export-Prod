@@ -1,11 +1,12 @@
-import { Fragment, useState, useMemo } from 'react'
+import { Fragment } from 'preact'
+import { useState, useMemo } from 'preact/hooks'
 import { SegmentedControl, Text, VerticalSpace, IconWarning16 } from '@create-figma-plugin/ui'
 import { SearchInput } from '../../../shared/ui/SearchInput'
 import { LABEL_ADD_TO_SECTION, MSG_SELECT_FRAMES } from '../../../shared/config/strings'
 import { SectionTree } from './components/SectionTree'
 import { SectionTableHeader } from './components/SectionTableHeader'
 import { SectionTableRow } from './components/SectionTableRow'
-import { TreeIcon, TableIcon } from '../../resize-limits/ui/components/ViewToggleIcons'
+import { TreeIcon, TableIcon } from '../../../shared/ui/ViewToggleIcons'
 import type { SectionFormat } from '../../../entities/frame/model/types'
 
 /** Flat row derived from the section hierarchy for the table view. */
@@ -114,7 +115,10 @@ export function SectionTreePanel({
             { value: 'tree', children: <TreeIcon /> },
             { value: 'table', children: <TableIcon /> },
           ]}
-          onValueChange={setView}
+          onValueChange={(value) => {
+            // Narrow the library's string to the supported views.
+            if (value === 'tree' || value === 'table') setView(value)
+          }}
         />
       </div>
 

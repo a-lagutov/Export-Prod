@@ -5,8 +5,7 @@
     "module": "ESNext",
     "lib": ["ES2022", "DOM"],
     "noEmit": true,
-    "skipLibCheck": true,
-    "baseUrl": ".."
+    "skipLibCheck": true
   },
   "include": ["./**/*.ts"]
 }

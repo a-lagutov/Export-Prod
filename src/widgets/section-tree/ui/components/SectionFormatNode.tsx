@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState } from 'preact/hooks'
 import { TagBadge } from '../../../../shared/ui/TagBadge'
 import { SectionChannelNode } from './SectionChannelNode'
 import type { SectionFormat } from '../../../../entities/frame/model/types'
