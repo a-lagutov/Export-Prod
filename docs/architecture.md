@@ -9,10 +9,13 @@ exports as a ZIP archive.
 | Entry point | Responsibilities |
 | --- | --- |
 | [Figma sandbox](../src/app/figma.ts) | Read and update the Figma page, track selection and export frame bytes through the Figma API. |
-| [Plugin UI](../src/app/index.tsx) | Render the Preact UI, manage export options, encode images and assemble the ZIP inside the plugin iframe. |
+| [Plugin UI](../src/app/index.tsx) | Render the Preact UI, manage export options and assemble the ZIP inside the plugin iframe.
+| [Resize worker](../src/shared/lib/resize.worker.ts) | Encode JPG, PNG, WebP and GIF off the UI thread. | |
 
-The threads exchange typed messages through `emit` and `on` from
-`@create-figma-plugin/utilities`. Both use
+The sandbox and UI exchange typed messages through `emit` and `on` from
+`@create-figma-plugin/utilities`. The UI transfers raw frame buffers to the
+worker and receives encoded blobs. If the host cannot start the worker, the
+UI uses the same codecs directly. The sandbox and UI use
 [shared config](../src/shared/config/index.ts). Source dependencies run
 from `app` through `pages`, `widgets`, `features`, `entities` and `shared`.
 ESLint enforces imports from lower layers and within the same slice. App
@@ -49,10 +52,11 @@ Review the distribution terms for libimagequant before shipping a build.
 ## Build and release
 
 [Build scripts](../scripts) bundle the two entry points into `dist/code.js`
-and `dist/ui.html` directly with esbuild. They also generate
+and `dist/ui.html` directly with esbuild, embedding the worker in the latter.
+They also generate
 `dist/manifest.json` with the plugin's network settings. The
 [release workflow](../.github/workflows/release.yml) packages `dist/` on a
-version-tag push. See the [implementation notes](../CLAUDE.md) for environment
+version-tag push. See the [README](../README.md#environment-variables) for environment
 precedence, optional PostHog analytics and the development log server.
 
 Record significant changes using the [decision template](decisions/0000-template.md).

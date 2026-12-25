@@ -16,7 +16,21 @@ newer. See the [testing guide](testing.md) for project and hook checks.
   for classes, `UPPER_SNAKE_CASE` for constants and a leading underscore
   for private names.
 - Use ESLint and Prettier with the repository configuration. Write commit
-  messages in English and keep user-facing plugin labels in Russian.
+  messages in English. Keep interface copy in `src/shared/i18n` with
+  corresponding Russian and English entries. Use typed parameters and plural
+  forms for dynamic messages.
+
+## UI components and tokens
+
+- Use the public `@create-figma-plugin/ui` imports for Figma-native controls and
+  the existing components in [`src/shared/ui`](../src/shared/ui) for plugin-wide
+  behavior. For example, `SearchInput` is used by `SectionTreePanel` and
+  `ResizeLimitsHeader`; reuse it for filtering instead of rebuilding its markup.
+- Use Figma's `--figma-color-*` theme tokens and the UI library's spacing scale
+  (`--space-*`, `VerticalSpace`). See the shell styles in
+  [`src/app/index.tsx`](../src/app/index.tsx) and the configured window sizes in
+  [`src/shared/config/index.ts`](../src/shared/config/index.ts). Follow
+  [UI reuse and verification](ui-quality.md) for changed interfaces.
 
 ## Required code documentation
 
