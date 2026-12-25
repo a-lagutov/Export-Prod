@@ -99,6 +99,31 @@ function enabledButton(label: string | RegExp): HTMLButtonElement | undefined {
   return button?.disabled === false ? button : undefined
 }
 
+/** Finds a format or platform checkbox by its accessible label. */
+function exportCheckbox(label: string): HTMLInputElement | undefined {
+  return findVisible<HTMLInputElement>(`input[type="checkbox"][aria-label="${label}"]`)
+}
+
+/** Selects the named platforms, or all platforms when no labels are supplied. */
+async function selectExportPlatforms(labels?: readonly string[]): Promise<void> {
+  const platforms = Array.from(
+    document.querySelectorAll<HTMLInputElement>(
+      `${UI_ROOT} .platform-limit-channel > ul input[type="checkbox"]`,
+    ),
+  )
+  assert(platforms.length > 0, 'Нет чекбоксов площадок экспорта')
+  for (const platform of platforms) {
+    const label = platform.getAttribute('aria-label')!
+    const checked = labels?.includes(label) ?? true
+    if (platform.checked === checked) continue
+    assert(!platform.disabled, `Чекбокс «${label}» недоступен`)
+    platform.click()
+    // Let Preact render the new selection before the next click reads it.
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0))
+    assert(exportCheckbox(label)?.checked === checked, `Выбор «${label}» не обновился`)
+  }
+}
+
 /** Sends the same bubbling input event that updates controlled text fields. */
 function typeText(input: HTMLInputElement, value: string): void {
   input.focus()
@@ -260,14 +285,12 @@ async function verifyResizeLimits(): Promise<void> {
 
 /** Cancels after the real code thread delivers a frame for conversion. */
 async function verifyCancel(): Promise<void> {
-  const clear = findVisible('span', 'Очистить экспорт')
-  assert(clear, 'Нет действия «Очистить экспорт» перед проверкой отмены')
-  clear.click()
   const start = await waitFor('кнопку нового экспорта', () => enabledButton('Экспорт · 5 файлов'))
   const root = document.querySelector(UI_ROOT)
   assert(root, 'Нет корневого элемента интерфейса')
 
   let cancelled = false
+  let checkboxesDisabled = false
   let workAfterCancel = false
   const unexpectedWork = ['frame-data', 'gif-data', 'export-complete'].map((event) =>
     on(event, () => {
@@ -279,6 +302,8 @@ async function verifyCancel(): Promise<void> {
     const converting = findVisible('div, span', /^(Обработка \d+\/\d+:|Сборка GIF \d+\/\d+:)/)
     if (!cancel || !converting) return
     observer.disconnect()
+    checkboxesDisabled =
+      exportCheckbox('JPG')?.disabled === true && exportCheckbox('JPG / Digital / Web')?.disabled === true
     cancel.click()
     cancelled = true
   })
@@ -290,6 +315,7 @@ async function verifyCancel(): Promise<void> {
   try {
     start.click()
     await waitFor('отмену в момент обработки фрейма', () => cancelled)
+    assert(checkboxesDisabled, 'Во время экспорта чекбоксы должны быть недоступны')
     await waitFor('возврат к кнопке экспорта после отмены', () =>
       enabledButton('Экспорт · 5 файлов'),
     )
@@ -382,11 +408,11 @@ async function placePair(action: HTMLElement, creative: string): Promise<void> {
   )
 }
 
-/** Fills each placement field by choosing its real dropdown option, then places both selected frames. */
+/** Selects the format and completes the remaining placement fields from their dropdowns. */
 async function verifyPlaceByFields(): Promise<void> {
   await choosePlacementMode('По полям')
+  await choosePlacementMode('PNG')
   const fields = [
-    { placeholder: 'JPG, PNG, WEBP или GIF', query: 'PN', option: 'PNG' },
     { placeholder: 'например: 5_Context_Media', query: 'Dig', option: 'Digital' },
     { placeholder: 'например: VK, TG, Bigo', query: 'We', option: 'Web' },
     { placeholder: 'например: 1234-card', query: 'E2E Ex', option: 'E2E Export' },
@@ -424,7 +450,7 @@ async function verifyPlaceFromSections(): Promise<void> {
     'кнопку добавления в найденную строку E2E Placement',
     () =>
       findVisible('span', 'E2E Placement')?.parentElement?.querySelector<HTMLButtonElement>(
-        'button[title="Добавить выделенные фреймы"]',
+        'button[aria-label="Добавить выделенные фреймы"]',
       ) ?? undefined,
   )
   assert(!findVisible('span', 'E2E Export'), 'Поиск не скрыл другую секцию')
@@ -496,7 +522,7 @@ async function run(): Promise<void> {
     await waitFor('кнопку «Экспорт · 4 файла»', () => enabledButton('Экспорт · 4 файла'))
     coverage.pass('scan-populated')
     const exportTab = enabledButton('Экспорт')
-    const placeTab = enabledButton('Разместить')
+    const placeTab = enabledButton('Органайзер')
     assert(exportTab && placeTab, 'Обе вкладки должны быть видимыми')
     assert(
       getComputedStyle(exportTab).fontSize === '12px',
@@ -522,7 +548,7 @@ async function run(): Promise<void> {
       await waitFor('вкладку размещения', () =>
         findVisible('span', 'Заполните все поля для размещения'),
       )
-      await auditAccessibility('Разместить', record)
+      await auditAccessibility('Органайзер', record)
       exportTab.click()
     }
 
@@ -551,7 +577,7 @@ async function run(): Promise<void> {
     assert(document.activeElement === pathInput, 'Поле пути должно получить фокус')
     pressEscape(pathInput)
     await waitFor(
-      'очистку поля и скрытие кнопки после Escape',
+      'очистку поля и отключение кнопки после Escape',
       () => pathInput.value === '' && enabledButton(PLACE_BUTTON) === undefined,
     )
     typeText(pathInput, PLACEMENT_PATH)
@@ -590,28 +616,49 @@ async function run(): Promise<void> {
     const exportButton = await waitFor('кнопку «Экспорт · 5 файлов»', () =>
       enabledButton('Экспорт · 5 файлов'),
     )
+    for (const format of ['JPG', 'PNG', 'WEBP', 'GIF']) {
+      assert(
+        exportCheckbox(format)?.checked && exportCheckbox(`${format} / Web`)?.checked,
+        `Чекбоксы формата «${format}» и площадки Web должны быть выбраны`,
+      )
+    }
     exportButton.click()
     const downloadButton = await waitFor(
       'кнопку «Скачать ZIP» с пятью файлами',
-      () => enabledButton(/^Скачать ZIP · [\d.]+ МБ · 5 файлов$/),
+      () => enabledButton(/^Скачать ZIP · [\d.]+ КБ · 5 файлов$/),
       EXPORT_TIMEOUT_MS,
     )
     await verifyZip(captureDownload(downloadButton, 'export-prod.zip'), EXPECTED_IMAGES)
     coverage.pass('export-all-formats')
     record(`PASS · ${step}`)
 
-    step = 'Очистка результата и экспорт только JPG'
-    const clear = findVisible('span', 'Очистить экспорт')
-    assert(clear, 'Нет действия «Очистить экспорт»')
-    clear.click()
-    await waitFor('сброс результата экспорта', () => enabledButton('Экспорт · 5 файлов'))
-    assert(!enabledButton(/^Скачать ZIP/), 'Старый ZIP остался доступен после очистки')
-    const jpgButton = findVisible<HTMLButtonElement>('button[title="Экспортировать только JPG"]')
-    assert(jpgButton && !jpgButton.disabled, 'Нет доступного действия «Экспортировать только JPG»')
+    step = 'Повторная выгрузка и экспорт только JPG'
+    const restart = findVisible<HTMLButtonElement>('button[aria-label="Запустить заново"]')
+    assert(restart && !restart.disabled, 'Нет действия «Запустить заново»')
+    restart.click()
+    await waitFor('начало повторной выгрузки', () => !enabledButton(/^Скачать ZIP/))
+    const repeatedDownload = await waitFor(
+      'ZIP повторной выгрузки',
+      () => enabledButton(/^Скачать ZIP · [\d.]+ КБ · 5 файлов$/),
+      EXPORT_TIMEOUT_MS,
+    )
+    await verifyZip(captureDownload(repeatedDownload, 'export-prod.zip'), EXPECTED_IMAGES)
+    await selectExportPlatforms([])
+    await waitFor(
+      'недоступную кнопку экспорта без выбранных файлов',
+      () => findVisible<HTMLButtonElement>('button', 'Экспорт · 0 файлов')?.disabled === true,
+    )
+    const jpgCheckbox = exportCheckbox('JPG')
+    assert(jpgCheckbox && !jpgCheckbox.disabled, 'Нет доступного чекбокса JPG')
+    jpgCheckbox.click()
+    const jpgButton = await waitFor('кнопку «Экспорт · 1 файл»', () =>
+      enabledButton('Экспорт · 1 файл'),
+    )
+    assert(exportCheckbox('JPG / Digital / Web')?.checked, 'Выбор JPG должен выбрать площадку Web')
     jpgButton.click()
     const jpgDownload = await waitFor(
       'кнопку «Скачать ZIP JPG» с одним файлом',
-      () => enabledButton(/^Скачать ZIP JPG · [\d.]+ МБ · 1 файл$/),
+      () => enabledButton(/^Скачать ZIP JPG · [\d.]+ КБ · 1 файл$/),
       EXPORT_TIMEOUT_MS,
     )
     await verifyZip(
@@ -627,6 +674,8 @@ async function run(): Promise<void> {
       findVisible,
       waitFor,
       enabledButton,
+      exportCheckbox,
+      selectExportPlatforms,
       typeText,
       captureDownload,
       verifyZip,
@@ -648,8 +697,8 @@ async function run(): Promise<void> {
     step = 'Пустое выделение и размещение нескольких фреймов по полям'
     placeTab.click()
     await selectFrames(0)
-    await waitFor('предупреждение без выделения', () =>
-      findVisible('span', 'Выделите фреймы на странице'),
+    await waitFor('подсказку без выделения', () =>
+      findVisible('span', 'Выделите фреймы или компоненты'),
     )
     assert(!enabledButton(PLACE_BUTTON), 'Кнопка размещения осталась доступна без выделения')
     await selectFrames(2)

@@ -48,7 +48,7 @@ export async function verifyPerformance(
   start.click()
   const download = await driver.waitFor(
     'ZIP нагрузочной страницы',
-    () => driver.enabledButton(/^Скачать ZIP · [\d.]+ МБ · 128 файлов$/),
+    () => driver.enabledButton(/^Скачать ZIP · [\d.]+ КБ · 128 файлов$/),
     EXPORT_BUDGET_MS,
   )
   const exportMs = performance.now() - exportStartedAt
