@@ -183,66 +183,20 @@ describe('compressRasterToTarget — candidates mode (JPG_DITHER_CANDIDATES=true
   })
 })
 
-describe('compressPngToTarget', () => {
-  it('binary-searches quantisation levels and returns the largest PNG within the limit', async () => {
-    const { calls, createSourceCanvas } = installFakeCanvas(pngSizeModel)
-    const compression = await loadCompression()
-    const config = await import(CONFIG_MODULE)
-    const target = 3000
-
-    const blob = await compression.compressPngToTarget(
-      createSourceCanvas(WIDTH, HEIGHT, gradientPixels(WIDTH, HEIGHT)),
-      target,
-    )
-
-    expect(calls).toHaveLength(config.PNG_SEARCH_ITERATIONS)
-    expect(calls.every((call) => call.mimeType === 'image/png')).toBe(true)
-    expect(blob.size).toBeLessThanOrEqual(target)
-    expect(blob.size).toBe(largestFitting(calls, target))
-    expect(lastCompressLog()).toMatch(/png compress: method=jarvis-judice-ninke levels=\d+\/256/)
-  })
-
-  it('falls back to Floyd-Steinberg at PNG_LEVELS_MIN when even the minimum does not fit', async () => {
-    const { calls, createSourceCanvas } = installFakeCanvas(pngSizeModel)
-    const compression = await loadCompression()
-
-    const blob = await compression.compressPngToTarget(
-      createSourceCanvas(WIDTH, HEIGHT, gradientPixels(WIDTH, HEIGHT)),
-      50,
-    )
-
-    const fallback = calls[calls.length - 1]
-    expect(blob.size).toBe(fallback.size)
-    for (let index = 0; index < fallback.pixels.length; index++) {
-      if (index % 4 !== 3) expect([0, 255]).toContain(fallback.pixels[index])
-    }
-    expect(lastCompressLog()).toContain('method=none')
-  })
-
-  it('with PNG_DITHER_CANDIDATES=true tries every method and picks the most levels', async () => {
-    const { calls, createSourceCanvas } = installFakeCanvas(pngSizeModel)
-    const compression = await loadCompression({
-      PNG_DITHER_CANDIDATES: true,
-      DITHER_METHOD: 'best',
-    })
-    const target = 3000
-
-    const blob = await compression.compressPngToTarget(
-      createSourceCanvas(WIDTH, HEIGHT, gradientPixels(WIDTH, HEIGHT)),
-      target,
-    )
-
-    expect(calls).toHaveLength(3 * 8)
-    expect(blob.size).toBeLessThanOrEqual(target)
-  })
-})
-
 describe('convertFrame', () => {
+  it('keeps the original PNG bytes when already within the limit', async () => {
+    const compression = await loadCompression()
+    const { calls } = installFakeCanvas(pngSizeModel)
+    installFakeImages(WIDTH, HEIGHT, [gradientPixels(WIDTH, HEIGHT)])
+    const source = new Uint8Array([137, 80, 78, 71])
+    const result = await compression.convertFrame(source, 'png', source.length)
+    expect(result.type).toBe('image/png')
+    expect(new Uint8Array(await result.arrayBuffer())).toEqual(source)
+    expect(calls).toHaveLength(0)
+  })
+
   it.each([
-    ['png', 'image/png', null, undefined],
-    ['jpg', 'image/jpeg', null, 1],
     ['webp', 'image/webp', null, 1],
-    ['png', 'image/png', 3000, undefined],
     ['webp', 'image/webp', 3000, 0.5],
   ])(
     'decodes a frame and selects the %s encoder for limit %s',

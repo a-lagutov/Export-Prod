@@ -13,8 +13,17 @@ function loadFigmaPackages(): Plugin {
   return {
     name: 'load-figma-packages',
     enforce: 'pre',
-    /** Normalizes published Figma package sources for Vite. */
+    /** Routes wasm binary imports to the in-memory loader. */
+    resolveId(id) {
+      if (id.endsWith('.wasm?binary')) return `\0wasm:${id.slice(0, -7)}`
+    },
+    /** Loads wasm bytes and normalizes published Figma package sources. */
     load(id) {
+      if (id.startsWith('\0wasm:')) {
+        const url = new URL(import.meta.resolve(id.slice(6)))
+        const bytes = readFileSync(url).toString('base64')
+        return `export default Uint8Array.from(atob('${bytes}'), c => c.charCodeAt(0))`
+      }
       if (
         !id.endsWith('.js') ||
         ![FIGMA_UTILITIES, FIGMA_UI].some((name) => id.includes(`/node_modules/${name}/`))

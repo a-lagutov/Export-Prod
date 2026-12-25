@@ -18,8 +18,13 @@
     "test:figma:cdp": "node scripts/test-figma-cdp.mjs"
   },
   "dependencies": {
+    "@jsquash/jpeg": "1.6.0",
+    "@jsquash/oxipng": "2.3.0",
+    "fast-png": "8.0.0",
     "jszip": "^3.10.2",
+    "libimagequant-wasm": "^0.5.0",
     "modern-gif": "^2.1.0",
+    "omggif": "^1.0.10",
     "preact": "11.2.0"
   },
   "devDependencies": {
@@ -28,6 +33,7 @@
     "@figma/plugin-typings": "^1.143.0",
     "@minify-html/node": "^0.18.1",
     "@types/node": "^24.19.4",
+    "@types/omggif": "^1.0.5",
     "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.74.0",
     "@vitest/coverage-v8": "^5.1.2",
