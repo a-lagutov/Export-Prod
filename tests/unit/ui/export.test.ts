@@ -196,6 +196,7 @@ describe('export iframe', () => {
     let downloadedName: string | undefined
     let downloadedBlob: Blob | undefined
     vi.stubGlobal('URL', {
+      /** Captures the ZIP blob in place of creating a browser download URL. */
       createObjectURL(blob: Blob) {
         downloadedBlob = blob
         return 'blob:export'

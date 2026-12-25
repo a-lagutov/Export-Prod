@@ -3,6 +3,13 @@ import ts from 'typescript'
 import { ESLint } from 'eslint'
 import { describe, expect, it } from 'vitest'
 
+/**
+ * Lints an in-memory fixture against the FSD import rule.
+ * @param filePath - Virtual path that determines the importing layer and slice.
+ * @param source - TypeScript fixture to lint at that path.
+ * @param paths - Optional TypeScript aliases used by the fixture.
+ * @returns The ESLint result for the fixture.
+ */
 async function lintSnippet(filePath: string, source: string, paths?: ts.CompilerOptions['paths']) {
   const fileName = resolve(filePath)
   const options: ts.CompilerOptions = {

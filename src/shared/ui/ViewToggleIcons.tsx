@@ -1,4 +1,7 @@
-/** SVG icon representing tree/hierarchy view. */
+/**
+ * Draws the tree view icon.
+ * @returns The tree view SVG.
+ */
 export function TreeIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
@@ -10,7 +13,10 @@ export function TreeIcon() {
   )
 }
 
-/** SVG icon representing flat table view. */
+/**
+ * Draws the flat table view icon.
+ * @returns The flat table view SVG.
+ */
 export function TableIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" fill="none">

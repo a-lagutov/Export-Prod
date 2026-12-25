@@ -12,7 +12,11 @@ module.exports = {
     },
   },
 
-  /** Check static module references against the importing file's FSD layer and slice. */
+  /**
+   * Check static module references against the importing file's FSD layer and slice.
+   * @param {import('eslint').Rule.RuleContext} context - The importing file's ESLint context.
+   * @returns {import('eslint').Rule.RuleListener} Visitors for module references in source files.
+   */
   create(context) {
     const filename = context.physicalFilename
     const [layer, slice] = path.relative(SOURCE_ROOT, filename).split(path.sep)
@@ -21,7 +25,10 @@ module.exports = {
 
     const compilerOptions = context.sourceCode.parserServices.program.getCompilerOptions()
 
-    /** Report a reference that goes upward or crosses into a sibling slice. */
+    /**
+     * Report a reference that goes upward or crosses into a sibling slice.
+     * @param {object} node - A module reference with a source literal or import expression.
+     */
     function checkImport({ source, expression }) {
       const reference = source ?? expression
       const specifier =
